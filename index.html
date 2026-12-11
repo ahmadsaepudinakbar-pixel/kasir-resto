@@ -29,7 +29,7 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ISI DUA BARIS INI (Supabase > Project Settings > API)
-const URL_SB='sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9', KEY='https://lepuanmhwmltgiyrhghc.supabase.co/rest/v1/';
+const URL_SB='https://lepuanmhwmltgiyrhghc.supabase.co', KEY='sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
 
 const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.search);
 const meja=p.get('meja'), layar=p.get('layar'), app=document.getElementById('app');
