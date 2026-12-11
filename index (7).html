@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kasir Resto Kalensari</title>
+<style>
+:root{--m:#9d0f1b;--k:#f5b800;--t:#24150f;--bg:#fbf7f5}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--m);color:#fff;padding:14px 16px;font-weight:800;font-size:1.15rem;border-bottom:4px solid var(--k)}
+main{max-width:720px;margin:auto;padding:14px 14px 90px}
+.box{background:#fff;border:1px solid #eadbd5;border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button,input,select{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #cdb8b0}
+input{width:100%;margin-bottom:10px}
+button{background:var(--m);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.q{background:#f1e6e2;color:var(--t);min-width:42px}
+.bar{position:fixed;bottom:0;left:0;right:0;padding:12px}.bar button{width:100%;max-width:692px;display:block;margin:auto}
+#struk{display:none}
+@media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
+</style>
+</head>
+<body>
+<header id="judul">Kasir Resto Kalensari</header>
+<div id="printer" style="max-width:720px;margin:auto;padding:10px 14px 0"></div>
+<main id="app">Memuat…</main>
+<pre id="struk"></pre>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ISI DUA BARIS INI (Supabase > Project Settings > API)
+const URL_SB='https://GANTI.supabase.co', KEY='GANTI_ANON_KEY';
+
+const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.search);
+const meja=p.get('meja'), layar=p.get('layar'), app=document.getElementById('app');
+const rp=n=>'Rp '+n.toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cek=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
+
+// ---------- Pelanggan ----------
+let menu=[], qty={}, nama='';
+async function pelanggan(){
+  menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
+  app.innerHTML=`<div class="box"><h2>Selamat datang, Meja ${esc(meja)}</h2><input id="nm" placeholder="Nama pemesan" maxlength="40"><button id="mulai">Mulai pesan</button></div>`;
+  mulai.onclick=()=>{nama=nm.value.trim();if(nama)daftar()};
+}
+function daftar(){
+  const pilih=menu.filter(m=>qty[m.id]);
+  const total=pilih.reduce((a,m)=>a+m.harga*qty[m.id],0);
+  app.innerHTML=menu.map(m=>`<div class="box row"><div><b>${esc(m.nama)}</b><br>${rp(m.harga)}</div>
+   <div class="row"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div>`).join('')
+   +(pilih.length?`<div class="bar"><button onclick="kirim(this)">Kirim pesanan, ${rp(total)}</button></div>`:'');
+}
+function ubah(id,d){qty[id]=Math.min(50,Math.max(0,(qty[id]||0)+d));daftar()}
+async function kirim(b){
+  b.disabled=true;
+  const items=Object.entries(qty).filter(([,q])=>q).map(([id,q])=>({id:+id,qty:q}));
+  const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
+  if(r.error){b.disabled=false;return alert('Gagal mengirim: '+r.error.message)}
+  qty={};
+  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>Meja ${esc(meja)}, ${esc(nama)}. Silakan bayar di kasir.</p><button onclick="daftar()">Tambah pesanan</button></div>`;
+}
+
+// ---------- Kasir & dapur ----------
+let data=[], sibuk=false;
+const isi=o=>layar==='kasir'?o.items:o.items.filter(i=>i.kategori===layar);
+async function cetak(o){
+  const baris=isi(o).map(i=>`${i.qty} x ${i.nama}`+(layar==='kasir'?`\n      ${rp(i.qty*i.harga)}`:'')).join('\n');
+  struk.textContent=`RESTO KALENSARI\n${layar.toUpperCase()}  #${o.id}\nMeja ${o.meja} - ${o.nama}\n${new Date(o.dibuat).toLocaleString('id-ID')}\n----------------\n${baris}\n----------------`+(layar==='kasir'?`\nTOTAL ${rp(o.total)}\nTerima kasih`:'');
+  return kirimPrinter(struk.textContent);
+}
+
+// ---------- Printer: pilihan disimpan per perangkat ----------
+let usb=null, ble=null;
+const mode=()=>localStorage.getItem('mode_'+layar)||'dialog';
+const escpos=t=>new TextEncoder().encode('\x1b@'+t.replace(/[^\x20-\x7e\n]/g,' ')+'\n\n\n\n');
+const status=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
+async function sambungUSB(minta){
+  if(!navigator.usb)throw Error('Browser ini tidak mendukung USB. Pakai Chrome.');
+  const d=minta?await navigator.usb.requestDevice({filters:[]}):(await navigator.usb.getDevices())[0];
+  if(!d)throw Error('Tekan Sambungkan dulu');
+  await d.open();
+  if(!d.configuration)await d.selectConfiguration(1);
+  for(const f of d.configuration.interfaces){
+    const ep=f.alternate.endpoints.find(e=>e.direction==='out'&&e.type==='bulk');
+    if(ep){await d.claimInterface(f.interfaceNumber);usb={d,ep:ep.endpointNumber};return}
+  }
+  throw Error('Perangkat ini bukan printer yang didukung');
+}
+async function sambungBLE(){
+  if(!navigator.bluetooth)throw Error('Browser ini tidak mendukung Bluetooth. Pakai Chrome.');
+  const layanan=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb'];
+  const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:layanan});
+  const server=await d.gatt.connect();
+  for(const sv of await server.getPrimaryServices())
+    for(const c of await sv.getCharacteristics())
+      if(c.properties.write||c.properties.writeWithoutResponse){ble=c;d.ongattserverdisconnected=()=>{ble=null;status('Printer terputus, sambungkan lagi')};return}
+  throw Error('Printer Bluetooth ini tidak cocok. Pilih RawBT.');
+}
+async function kirimPrinter(teks){
+  try{
+    const m=mode(), b=escpos(teks);
+    if(m==='usb'){
+      if(!usb)await sambungUSB(false);
+      await usb.d.transferOut(usb.ep,b);
+    }else if(m==='bt'){
+      if(!ble)throw Error('Tekan Sambungkan dulu');
+      for(let i=0;i<b.length;i+=100){
+        const x=b.slice(i,i+100);
+        await (ble.properties.write?ble.writeValueWithResponse(x):ble.writeValueWithoutResponse(x));
+      }
+    }else if(m==='rawbt'){
+      location.href='rawbt:base64,'+btoa(String.fromCharCode(...b));
+    }else window.print();
+    status('Terkirim ke printer');return true;
+  }catch(e){usb=null;status('Gagal cetak: '+e.message);return false}
+}
+function panelPrinter(){
+  printer.innerHTML=`<div class="box"><b>Printer</b> <select id="md">
+    <option value="dialog">Dialog cetak (USB/LAN/WiFi terpasang)</option>
+    <option value="usb">USB langsung</option><option value="bt">Bluetooth (BLE)</option>
+    <option value="rawbt">RawBT Android (Bluetooth/USB/LAN/WiFi)</option></select>
+    <p><button id="sb">Sambungkan</button> <button class="q" id="tes">Tes cetak</button></p><small id="st"></small></div>`;
+  const atur=()=>sb.hidden=!['usb','bt'].includes(md.value);
+  md.value=mode();atur();
+  md.onchange=()=>{localStorage.setItem('mode_'+layar,md.value);atur();status('')};
+  sb.onclick=async()=>{try{await (mode()==='usb'?sambungUSB(true):sambungBLE());status('Printer tersambung')}catch(e){status(e.message)}};
+  tes.onclick=()=>{struk.textContent='TES CETAK\nResto Kalensari\nLayar '+layar;kirimPrinter(struk.textContent)};
+}
+async function muat(){
+  const kolom=layar==='kasir'?'lunas':layar+'_selesai';
+  const r=await db.from('pesanan').select('*').eq(kolom,false).order('id');
+  if(r.error)return;
+  data=r.data;
+  app.innerHTML=data.map(o=>`<div class="box"><b>Meja ${esc(o.meja)}, ${esc(o.nama)}</b> (#${o.id})
+   ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
+   ${layar==='kasir'?`<h3>Total ${rp(o.total)}</h3><button onclick="bayar(${o.id})">Terima pembayaran</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
+   :`<p><button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>';
+  // Dapur mencetak tiket baru secara otomatis
+  if(layar!=='kasir'){
+    const kunci='cetak_'+layar, sudah=JSON.parse(localStorage.getItem(kunci)||'[]');
+    if(sibuk)return;
+    sibuk=true;
+    for(const o of data)if(!sudah.includes(o.id)){
+      if(!await cetak(o))break;
+      sudah.push(o.id);localStorage.setItem(kunci,JSON.stringify(sudah.slice(-300)));
+    }
+    sibuk=false;
+  }
+}
+async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
+async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));cetak(o);muat()}
+async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
+async function staf(){
+  const {data:{session}}=await db.auth.getSession();
+  if(session){panelPrinter();muat();setInterval(muat,4000);return}
+  app.innerHTML=`<div class="box"><input id="em" type="email" placeholder="Email staf"><input id="pw" type="password" placeholder="Kata sandi"><button id="masuk">Masuk</button></div>`;
+  masuk.onclick=async()=>{cek(await db.auth.signInWithPassword({email:em.value,password:pw.value}));staf()};
+}
+
+// ---------- Cetak QR meja ----------
+function qr(){
+  app.innerHTML='<input id="n" type="number" value="10" min="1" max="100"><div id="g"></div><p>Tekan lama gambar QR untuk menyimpan.</p>';
+  const buat=()=>{g.innerHTML='';for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?meja='+no,width:200,height:200})}};
+  n.onchange=buat;buat();
+}
+
+if(layar==='qr')qr();
+else if(['kasir','makanan','minuman'].includes(layar)){judul.textContent='Layar '+layar;staf()}
+else if(meja)pelanggan();
+else app.innerHTML='<p>Silakan scan QR di meja Anda.</p>';
+</script>
+</body>
+</html>
