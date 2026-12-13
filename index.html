@@ -37,8 +37,6 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 <script>
 // ISI DUA BARIS INI (Supabase > Project Settings > API)
 const URL_SB='https://lepuanmhwmltgiyrhghc.supabase.co', KEY='sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
-// Alamat gambar QRIS toko (mis. unggah ke bucket 'menu' di Supabase lalu tempel URL publiknya di sini)
-const QRIS_FOTO='';
 
 const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.search);
 let dt=p.get('mode')==='dt', meja=dt?'DT':p.get('meja');
@@ -53,7 +51,14 @@ const cek=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
 
 // ---------- Pelanggan ----------
 let menu=[], qty={}, nama='', biaya=[];
-const muatBiaya=async()=>{const r=await db.from('biaya').select('*').eq('aktif',true).order('id');biaya=r.error?[]:r.data};
+let pg={bayar:'belakangan',qris:''}, pgT=0;
+async function muatPg(paksa){
+  if(!paksa&&Date.now()-pgT<20000)return;
+  pgT=Date.now();
+  const r=await db.from('pengaturan').select('*');
+  if(!r.error)pg={...pg,...Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]))};
+}
+const muatBiaya=async()=>{await muatPg(true);const r=await db.from('biaya').select('*').eq('aktif',true).order('id');biaya=r.error?[]:r.data};
 const hitung=()=>{const sub=menu.reduce((a,m)=>a+m.harga*(qty[m.id]||0),0),rin=biaya.map(b=>({nama:b.nama,jumlah:b.jenis==='persen'?Math.round(sub*b.nilai/100):b.nilai}));return{sub,rin,total:sub+rin.reduce((a,r)=>a+r.jumlah,0)}};
 async function pelanggan(){
   menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
@@ -90,8 +95,8 @@ function tanyaBayar(b){
   const ov=document.createElement('div');ov.className='ov';
   ov.innerHTML=`<div class="sheet"><h2>Konfirmasi pembayaran</h2>${H.rin.length?`<div class="row"><span>Subtotal</span><span>${rp(H.sub)}</span></div>${H.rin.map(r=>`<div class="row"><span>${esc(r.nama)}</span><span>${rp(r.jumlah)}</span></div>`).join('')}`:''}
    <div class="row" style="margin-bottom:8px"><b>Total</b><b>${rp(H.total)}</b></div><p style="margin:0 0 6px">Pilih cara pembayaran:</p>
-   <button class="pil" data-m="kasir"><b>Bayar di kasir</b><small>Tunai atau metode lain langsung di kasir</small></button>
-   <button class="pil" data-m="qr"><b>Bayar dengan QR</b><small>Scan QR setelah pesanan terkirim</small></button>
+   <button class="pil" data-m="kasir"><b>Bayar di kasir</b><small>${pg.bayar==='dulu'?'Pesanan diproses setelah Anda membayar di kasir':'Pesanan langsung diproses, bayar di kasir setelahnya'}</small></button>
+   ${pg.qris?`<button class="pil" data-m="qr"><b>Bayar dengan QR</b><small>${pg.bayar==='dulu'?'Scan QR, tunjukkan bukti bayar ke kasir, lalu pesanan diproses':'Scan QR setelah pesanan terkirim'}</small></button>`:''}
    <button class="q" data-m="batal">Batal</button></div>`;
   ov.onclick=e=>{
     const m=e.target.closest('[data-m]')?.dataset.m;
@@ -107,8 +112,12 @@ async function kirim(b,metode='kasir'){
   const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
   if(r.error){b.disabled=false;return alert('Gagal mengirim: '+r.error.message)}
   qty={};
-  const ket=layar==='pelayan'?'Pesanan masuk ke kasir dan dapur.':metode==='qr'?'Scan QR di bawah untuk membayar, lalu tunjukkan layar ini ke kasir.':dt?'Silakan maju ke loket pembayaran dan ambil pesanan.':'Silakan bayar di kasir.';
-  const qr=metode==='qr'?`<p><b>Total ${rp(total)}</b></p>${QRIS_FOTO?`<img class="qris" src="${esc(QRIS_FOTO)}" alt="QR pembayaran">`:'<p><i>QR pembayaran belum dipasang. Silakan bayar di kasir.</i></p>'}`:'';
+  const dulu=pg.bayar==='dulu';
+  const ket=layar==='pelayan'?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
+    :metode==='qr'?(dulu?'Scan QR di bawah untuk membayar, lalu tunjukkan bukti pembayaran ke kasir. Pesanan diproses setelah pembayaran diterima.':'Scan QR di bawah untuk membayar, lalu tunjukkan layar ini ke kasir.')
+    :dt?(dulu?'Silakan maju ke loket pembayaran. Pesanan diproses setelah pembayaran diterima.':'Silakan maju ke loket pembayaran dan ambil pesanan.')
+    :(dulu?'Silakan bayar di kasir. Pesanan diproses setelah pembayaran diterima.':'Silakan bayar di kasir.');
+  const qr=metode==='qr'?`<p><b>Total ${rp(total)}</b></p>${pg.qris?`<img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran">`:'<p><i>QR pembayaran belum tersedia. Silakan bayar di kasir.</i></p>'}`:'';
   app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${ket}</p>${qr}${layar==='pelayan'?'<button onclick="pelayan()">Pesanan baru</button> ':''}<button class="q" onclick="daftar()">Tambah pesanan</button></div>`;
 }
 
@@ -207,7 +216,10 @@ function panelPrinter(){
 }
 async function muat(){
   const kolom=layar==='kasir'?'lunas':layar+'_selesai';
-  const r=await db.from('pesanan').select('*').eq(kolom,false).order('id');
+  await muatPg();
+  let q=db.from('pesanan').select('*').eq(kolom,false);
+  if(layar!=='kasir'&&pg.bayar==='dulu')q=q.eq('lunas',true);
+  const r=await q.order('id');
   if(r.error)return;
   data=r.data;
   app.innerHTML=data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})

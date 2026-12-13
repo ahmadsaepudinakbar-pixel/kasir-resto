@@ -126,7 +126,17 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="mSimpan">Simpan menu</button> <button class="pill" id="mBatal" hidden>Batal</button><p id="mErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="menu"><h2>Daftar Menu</h2><div id="menus"></div></div>
-    <div class="card" data-s="biaya"><h2>Tambah Biaya Tambahan</h2>
+    <div class="card" data-s="biaya"><h2>Waktu Pembayaran</h2>
+      <label>Pelanggan membayar<select id="pBayar"><option value="belakangan">Bayar belakangan: pesanan langsung diproses, dibayar setelahnya</option><option value="dulu">Bayar dulu: pesanan diproses setelah kasir menerima pembayaran</option></select></label>
+      <button class="pill ok" id="pSimpan">Simpan</button><p id="pErr" role="alert" style="margin-top:8px"></p>
+    </div>
+    <div class="card" data-s="biaya"><h2>QR Pembayaran</h2>
+      <div id="qrisView" class="mute" style="margin-bottom:10px"></div>
+      <label>Foto QR<input id="qrisImg" type="file" accept="image/*"></label>
+      <button class="pill ok" id="qrisSimpan">Unggah QR</button> <button class="pill" id="qrisHapus" hidden>Hapus QR</button><p id="qrisErr" role="alert" style="margin-top:8px"></p>
+      <p class="mute">Kalau QR diunggah, pelanggan mendapat pilihan "Bayar dengan QR". Kalau kosong, pilihan itu disembunyikan.</p>
+    </div>
+    <div class="card" data-s="biaya"><h2 id="bJudul">Tambah Biaya Tambahan</h2>
       <label>Nama biaya<input id="bNama" maxlength="40" placeholder="Mis. Pajak PB1, Biaya layanan"></label>
       <label>Jenis<select id="bJenis"><option value="persen">Persen (%) dari subtotal</option><option value="tetap">Nominal tetap (Rp) per pesanan</option></select></label>
       <label>Nilai<input id="bNilai" type="number" inputmode="numeric" min="1" placeholder="Mis. 10 (untuk 10%)"></label>
@@ -215,10 +225,10 @@ $('menus').onclick=async e=>{
   if(r.error)return alert(r.error.message);
   daftarMenu();
 };
-async function kecil(f){
-  const im=await createImageBitmap(f),s=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');
+async function kecil(f,mx=700,q=.8){
+  const im=await createImageBitmap(f),s=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.8));
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
 }
 $('mKat').onchange=()=>{
   const k=$('mKat').value;
@@ -244,6 +254,40 @@ $('mSimpan').onclick=async()=>{
   $('mSimpan').disabled=false;
 };
 
+async function muatPg(){
+  const r=await db.from('pengaturan').select('*');
+  if(r.error){$('pErr').textContent='Gagal memuat: '+r.error.message+'. Sudah menjalankan pembayaran.sql?';return}
+  const p=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
+  $('pBayar').value=p.bayar==='dulu'?'dulu':'belakangan';tampilQris(p.qris||'');
+}
+function tampilQris(u){
+  $('qrisView').innerHTML=u?`<img src="${esc(u)}" alt="QR pembayaran" style="display:block;max-width:240px;width:100%;border-radius:8px;background:#fff">`:'Belum ada QR.';
+  $('qrisHapus').hidden=!u;
+}
+$('pSimpan').onclick=async()=>{
+  const r=await db.from('pengaturan').upsert({kunci:'bayar',nilai:$('pBayar').value});
+  $('pErr').textContent=r.error?'Gagal: '+r.error.message:'Tersimpan.';
+};
+$('qrisSimpan').onclick=async()=>{
+  const f=$('qrisImg').files[0],info=t=>$('qrisErr').textContent=t;
+  if(!f)return info('Pilih foto QR dulu.');
+  $('qrisSimpan').disabled=true;info('Mengunggah…');
+  try{
+    const path='qris-'+Date.now()+'.jpg',u=await db.storage.from('menu').upload(path,await kecil(f,1200,.92),{contentType:'image/jpeg'});
+    if(u.error)throw u.error;
+    const url=db.storage.from('menu').getPublicUrl(path).data.publicUrl,r=await db.from('pengaturan').upsert({kunci:'qris',nilai:url});
+    if(r.error)throw r.error;
+    $('qrisImg').value='';tampilQris(url);info('QR tersimpan.');
+  }catch(e){info('Gagal: '+e.message)}
+  $('qrisSimpan').disabled=false;
+};
+$('qrisHapus').onclick=async()=>{
+  if(!confirm('Hapus QR pembayaran?'))return;
+  const r=await db.from('pengaturan').upsert({kunci:'qris',nilai:''});
+  if(r.error)return $('qrisErr').textContent='Gagal: '+r.error.message;
+  tampilQris('');$('qrisErr').textContent='QR dihapus.';
+};
+
 let BY=[],byId=null;
 const teksBiaya=b=>b.jenis==='persen'?b.nilai+'% dari subtotal':rp(b.nilai)+' per pesanan';
 async function daftarBiaya(){
@@ -255,7 +299,7 @@ async function daftarBiaya(){
 function kosongBiaya(){
   byId=null;$('bNama').value=$('bNilai').value='';$('bJenis').value='persen';$('bJenis').onchange();
   $('bErr').textContent='';$('bBatal').hidden=true;$('bSimpan').textContent='Simpan biaya';
-  document.querySelector('[data-s="biaya"] h2').textContent='Tambah Biaya Tambahan';
+  $('bJudul').textContent='Tambah Biaya Tambahan';
 }
 $('bJenis').onchange=()=>$('bNilai').placeholder=$('bJenis').value==='persen'?'Mis. 10 (untuk 10%)':'Mis. 2000 (untuk Rp2.000)';
 $('bBatal').onclick=kosongBiaya;
@@ -276,7 +320,7 @@ $('biayas').onclick=async e=>{
     const b=cari(d.bedit);if(!b)return;
     kosongBiaya();byId=b.id;$('bNama').value=b.nama;$('bJenis').value=b.jenis;$('bJenis').onchange();$('bNilai').value=b.nilai;
     $('bBatal').hidden=false;$('bSimpan').textContent='Simpan perubahan';
-    document.querySelector('[data-s="biaya"] h2').textContent='Ubah Biaya Tambahan';scrollTo({top:0,behavior:'smooth'});
+    $('bJudul').textContent='Ubah Biaya Tambahan';scrollTo({top:0,behavior:'smooth'});
   }else if(d.btog){
     const b=cari(d.btog);if(!b)return;
     const r=await db.from('biaya').update({aktif:!b.aktif}).eq('id',b.id);
@@ -331,7 +375,7 @@ $('sSimpan').onclick=async()=>{
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Biaya Tambahan',qr:'Tambah QR'};
+const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -339,7 +383,7 @@ function buka(sub){
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya')daftarBiaya();else if(!sub)dashboard();
+  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
