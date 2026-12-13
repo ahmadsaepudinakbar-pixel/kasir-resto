@@ -36,6 +36,8 @@ const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.searc
 let dt=p.get('mode')==='dt', meja=dt?'DT':p.get('meja');
 const layar=p.get('layar'), app=document.getElementById('app');
 const lokasi=o=>o.meja==='DT'?'DRIVE THRU':'Meja '+o.meja;
+// Peran staf: [nama tampil, email akun di Supabase]. Buat 5 akun ini di Authentication > Users.
+const ROLES={admin:['Admin','admin@resto.asep'],kasir:['Kasir','kasir@resto.asep'],makanan:['Dapur Makanan','makanan@resto.asep'],minuman:['Dapur Minuman','minuman@resto.asep'],pelayan:['Pelayan','pelayan@resto.asep']};
 document.body.classList.toggle('dt',dt&&!layar);
 const rp=n=>'Rp '+n.toLocaleString('id-ID');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -191,9 +193,11 @@ async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesa
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
-  if(session){if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
-  app.innerHTML=`<div class="box"><input id="em" type="email" placeholder="Email staf"><input id="pw" type="password" placeholder="Kata sandi"><button id="masuk">Masuk</button></div>`;
-  masuk.onclick=async()=>{cek(await db.auth.signInWithPassword({email:em.value,password:pw.value}));staf()};
+  if(session){judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
+  const R=ROLES[layar];
+  app.innerHTML=`<div class="box"><h2>Masuk sebagai ${R[0]}</h2><input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><button id="masuk">Masuk</button><p><small id="er"></small></p><a href="?layar=staf">Bukan ${R[0]}? Pilih peran lain</a></div>`;
+  const go=async()=>{const r=await db.auth.signInWithPassword({email:R[1],password:pw.value});if(r.error)return er.textContent='Sandi salah';staf()};
+  masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};
 }
 
 // ---------- Pelayan: input pesanan manual ----------
@@ -213,6 +217,18 @@ async function pelayan(){
     else{const m=mj.value.trim();if(!m||!n)return;dt=false;meja=m.padStart(2,'0');nama=n}
     daftar();
   };
+}
+
+// ---------- Masuk staf: pilih peran + sandi ----------
+async function keluar(){await db.auth.signOut();location.href=location.pathname+'?layar=staf'}
+function pilihPeran(){
+  app.innerHTML=`<div class="box"><h2>Masuk sebagai</h2>${Object.entries(ROLES).map(([k,v])=>`<button style="width:100%;margin-bottom:8px;padding:16px" onclick="peran('${k}')">${v[0]}</button>`).join('')}</div>`;
+}
+function peran(k){
+  const R=ROLES[k];
+  app.innerHTML=`<div class="box"><h2>${R[0]}</h2><input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><button id="masuk">Masuk</button> <button class="q" onclick="pilihPeran()">Kembali</button><p><small id="er"></small></p></div>`;
+  const go=async()=>{const r=await db.auth.signInWithPassword({email:R[1],password:pw.value});if(r.error)return er.textContent='Sandi salah';location.href=location.pathname+'?layar='+k};
+  masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};pw.focus();
 }
 
 // ---------- Admin ----------
@@ -262,7 +278,8 @@ async function tabMenu(el){
 }
 function tabQR(el){
   const b=location.origin+location.pathname;
-  el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div id="qrbox"></div>`;
+  el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Masuk staf (QR di bawah)','?layar=staf'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div class="box" id="qrstaf"><h3>QR Masuk Staf</h3><small>Tempel di area staf saja. Tetap butuh sandi.</small></div><div id="qrbox"></div>`;
+  new QRCode(qrstaf,{text:b+'?layar=staf',width:200,height:200});
   qr(qrbox);
 }
 async function tabLap(el){
@@ -279,6 +296,7 @@ function qr(t=app){
 }
 
 if(layar==='qr')qr();
+else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
 else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent='Layar '+layar;staf()}
 else if(meja)pelanggan();
 else app.innerHTML='<p>Silakan scan QR di meja Anda.</p>';
