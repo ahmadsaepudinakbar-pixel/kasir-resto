@@ -23,6 +23,7 @@ header{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 header h1{font-size:30px;line-height:1.1}
 header p,.mute{color:var(--mute)}
 .right{margin-left:auto;display:flex;gap:14px;align-items:center}
+.prev{display:inline-flex;border-radius:50%;color:inherit;transition:transform .15s}.prev:hover{transform:scale(1.08)}.prev:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .pill{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:none;color:inherit;font:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 #burger{display:none}
@@ -94,7 +95,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
   <header>
     <button class="pill" id="burger" aria-label="Buka menu">☰</button>
     <div><h1 id="h1">Dashboard</h1><p id="tgl"></p></div>
-    <div class="right"><span class="i" data-i="admin" style="width:42px;height:42px"></span><button class="pill" id="keluar">Keluar</button></div>
+    <div class="right"><a class="prev" href="index.html?meja=01" target="_blank" rel="noopener" title="Pratinjau menu pelanggan" aria-label="Buka pratinjau menu pelanggan"><span class="i" data-i="admin" style="width:42px;height:42px"></span></a><button class="pill" id="keluar">Keluar</button></div>
   </header>
   <section id="dash" class="left">
     <div class="stats" id="stats"></div>
