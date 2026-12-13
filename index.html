@@ -409,7 +409,7 @@ function peran(k){
     if(r.error)return er.textContent='Nama atau sandi salah';
     const u=r.data.user;
     if(s&&u.app_metadata.peran!==k){await db.auth.signOut();return er.textContent='Akun ini bukan untuk '+R[0]}
-    location.href=location.pathname+'?layar='+k};
+    location.href=k==='admin'?new URL('admin-resto.html',location.href).href:location.pathname+'?layar='+k};
   masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};pw.focus();
 }
 
@@ -477,7 +477,8 @@ function qr(t=app){
   n.onchange=buat;buat();
 }
 
-if(layar==='qr')qr();
+if(layar==='admin')location.replace(new URL('admin-resto.html',location.href).href);
+else if(layar==='qr')qr();
 else if(layar==='display')tampil();
 else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
 else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent='Layar '+layar;staf()}
