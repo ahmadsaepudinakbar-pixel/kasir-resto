@@ -212,6 +212,7 @@ function pantau(id){
 // ---------- Kasir & dapur ----------
 let data=[], sibuk=false;
 const isi=o=>layar==='kasir'?o.items:o.items.filter(i=>i.kategori===layar);
+const otomatis=()=>pg['auto_'+layar]==='1'; // diatur di panel admin: Pengaturan > Printer
 const lebar=()=>+(localStorage.getItem('lebar_'+layar)||32);
 function bungkus(s,w){
   const out=[];let cur='';
@@ -295,6 +296,7 @@ function panelPrinter(){
     <option value="usb">USB langsung</option><option value="bt">Bluetooth (BLE)</option>
     <option value="rawbt">RawBT Android (Bluetooth/USB/LAN/WiFi)</option></select>
     <select id="lb"><option value="32">Kertas 58mm</option><option value="48">Kertas 80mm</option></select>
+    <p><small>Cetak otomatis diatur dari panel admin (Pengaturan &gt; Printer).</small></p>
     <p><button id="sb">Sambungkan</button> <button class="q" id="tes">Tes cetak</button></p><small id="st"></small></div>`;
   const atur=()=>sb.hidden=!['usb','bt'].includes(md.value);
   md.value=mode();atur();lb.value=lebar();lb.onchange=()=>localStorage.setItem('lebar_'+layar,lb.value);
@@ -324,6 +326,7 @@ async function muat(){
   // Semua layar (kasir, makanan, minuman) mencetak tiket baru otomatis
   {
     const kunci='cetak_'+layar, sudah=JSON.parse(localStorage.getItem(kunci)||'[]');
+    if(!otomatis()){let b=false;for(const o of data)if(!sudah.includes(o.id)){sudah.push(o.id);b=true}if(b)localStorage.setItem(kunci,JSON.stringify(sudah.slice(-300)));return}
     if(sibuk)return;
     sibuk=true;
     for(const o of data)if(!sudah.includes(o.id)){
@@ -335,7 +338,7 @@ async function muat(){
 }
 async function ambil(id){cek(await db.from('pesanan').update({diambil:true}).eq('id',id));muat()}
 async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
-async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));cetak(o,'struk');muat()}
+async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));if(otomatis()||confirm('Cetak struk pembayaran?'))cetak(o,'struk');muat()}
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
