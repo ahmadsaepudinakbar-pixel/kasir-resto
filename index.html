@@ -16,6 +16,7 @@ input{width:100%;margin-bottom:10px}
 button{background:var(--m);color:#fff;border:0;font-weight:700;cursor:pointer}
 button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 .bar{position:fixed;bottom:0;left:0;right:0;padding:12px}.bar button{width:100%;max-width:692px;display:block;margin:auto}
+.dtbox{border-left:6px solid var(--k);background:#fff8e1}.dt .q{min-width:60px;min-height:60px;font-size:1.5rem}.dt .box b{font-size:1.1rem}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 </style>
@@ -32,7 +33,10 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 const URL_SB='https://lepuanmhwmltgiyrhghc.supabase.co', KEY='sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
 
 const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.search);
-const meja=p.get('meja'), layar=p.get('layar'), app=document.getElementById('app');
+let dt=p.get('mode')==='dt', meja=dt?'DT':p.get('meja');
+const layar=p.get('layar'), app=document.getElementById('app');
+const lokasi=o=>o.meja==='DT'?'DRIVE THRU':'Meja '+o.meja;
+document.body.classList.toggle('dt',dt&&!layar);
 const rp=n=>'Rp '+n.toLocaleString('id-ID');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const cek=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
@@ -41,8 +45,13 @@ const cek=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
 let menu=[], qty={}, nama='';
 async function pelanggan(){
   menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
-  app.innerHTML=`<div class="box"><h2>Selamat datang, Meja ${esc(meja)}</h2><input id="nm" placeholder="Nama pemesan" maxlength="40"><button id="mulai">Mulai pesan</button></div>`;
-  mulai.onclick=()=>{nama=nm.value.trim();if(nama)daftar()};
+  app.innerHTML=dt?`<div class="box dtbox"><h2>🚗 Drive Thru</h2><input id="nm" placeholder="Nama pemesan" maxlength="30"><input id="pl" placeholder="Plat nomor (mis. E 1234 AB)" maxlength="12" autocapitalize="characters"><button id="mulai">Mulai pesan</button></div>`
+   :`<div class="box"><h2>Selamat datang, Meja ${esc(meja)}</h2><input id="nm" placeholder="Nama pemesan" maxlength="40"><button id="mulai">Mulai pesan</button></div>`;
+  mulai.onclick=()=>{
+    const n=nm.value.trim();
+    if(dt){const pk=pl.value.trim().toUpperCase();if(n&&pk){nama=n+' / '+pk;daftar()}}
+    else if(n){nama=n;daftar()}
+  };
 }
 function daftar(){
   const pilih=menu.filter(m=>qty[m.id]);
@@ -58,7 +67,7 @@ async function kirim(b){
   const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
   if(r.error){b.disabled=false;return alert('Gagal mengirim: '+r.error.message)}
   qty={};
-  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>Meja ${esc(meja)}, ${esc(nama)}. Silakan bayar di kasir.</p><button onclick="daftar()">Tambah pesanan</button></div>`;
+  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${layar==='pelayan'?'Pesanan masuk ke kasir dan dapur.':dt?'Silakan maju ke loket pembayaran dan ambil pesanan.':'Silakan bayar di kasir.'}</p>${layar==='pelayan'?'<button onclick="pelayan()">Pesanan baru</button> ':''}<button class="q" onclick="daftar()">Tambah pesanan</button></div>`;
 }
 
 // ---------- Kasir & dapur ----------
@@ -85,7 +94,7 @@ async function cetak(o,tipe){
   if(!k&&!isi(o).length)return true;
   const judul=tipe==='struk'?'STRUK PEMBAYARAN':k?'PESANAN KASIR':layar.toUpperCase();
   const L=[tengah('RESTO KALENSARI',W),tengah(judul,W),g,
-    ...bungkus('#'+o.id+'  Meja '+o.meja,W),...bungkus('Nama: '+o.nama,W),
+    ...bungkus('#'+o.id+'  '+lokasi(o),W),...bungkus('Nama: '+o.nama,W),
     new Date(o.dibuat).toLocaleString('id-ID'),g];
   isi(o).forEach(i=>L.push(...(k?baris(i.qty+' x '+i.nama,rp(i.qty*i.harga),W):bungkus(i.qty+' x '+i.nama,W))));
   L.push(g);
@@ -158,7 +167,7 @@ async function muat(){
   const r=await db.from('pesanan').select('*').eq(kolom,false).order('id');
   if(r.error)return;
   data=r.data;
-  app.innerHTML=data.map(o=>`<div class="box"><b>Meja ${esc(o.meja)}, ${esc(o.nama)}</b> (#${o.id})
+  app.innerHTML=data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})
    ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
    ${layar==='kasir'?`<h3>Total ${rp(o.total)}</h3><button onclick="bayar(${o.id})">Terima pembayaran</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
    :`<p><button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>';
@@ -179,20 +188,39 @@ async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesa
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
-  if(session){panelPrinter();muat();setInterval(muat,4000);return}
+  if(session){if(layar==='pelayan')return pelayan();panelPrinter();muat();setInterval(muat,4000);return}
   app.innerHTML=`<div class="box"><input id="em" type="email" placeholder="Email staf"><input id="pw" type="password" placeholder="Kata sandi"><button id="masuk">Masuk</button></div>`;
   masuk.onclick=async()=>{cek(await db.auth.signInWithPassword({email:em.value,password:pw.value}));staf()};
+}
+
+// ---------- Pelayan: input pesanan manual ----------
+async function pelayan(){
+  menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
+  qty={};
+  app.innerHTML=`<div class="box"><h2>Input pesanan</h2>
+   <select id="jn" style="width:100%;margin-bottom:10px"><option value="meja">Meja</option><option value="dt">Drive Thru</option></select>
+   <input id="mj" inputmode="numeric" placeholder="Nomor meja (mis. 5)" maxlength="3">
+   <input id="nm" placeholder="Nama pemesan (wajib)" maxlength="30">
+   <input id="pl" placeholder="Plat nomor (mis. E 1234 AB)" maxlength="12" autocapitalize="characters" hidden>
+   <button id="mulai">Pilih menu</button></div>`;
+  jn.onchange=()=>{const d=jn.value==='dt';mj.hidden=d;pl.hidden=!d};
+  mulai.onclick=()=>{
+    const n=nm.value.trim();
+    if(jn.value==='dt'){const pk=pl.value.trim().toUpperCase();if(!n||!pk)return;dt=true;meja='DT';nama=n+' / '+pk}
+    else{const m=mj.value.trim();if(!m||!n)return;dt=false;meja=m.padStart(2,'0');nama=n}
+    daftar();
+  };
 }
 
 // ---------- Cetak QR meja ----------
 function qr(){
   app.innerHTML='<input id="n" type="number" value="10" min="1" max="100"><div id="g"></div><p>Tekan lama gambar QR untuk menyimpan.</p>';
-  const buat=()=>{g.innerHTML='';for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?meja='+no,width:200,height:200})}};
+  const buat=()=>{g.innerHTML='';{const d=document.createElement('div');d.className='box dtbox';d.innerHTML='<h3>DRIVE THRU</h3>';g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?mode=dt',width:200,height:200})}for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?meja='+no,width:200,height:200})}};
   n.onchange=buat;buat();
 }
 
 if(layar==='qr')qr();
-else if(['kasir','makanan','minuman'].includes(layar)){judul.textContent='Layar '+layar;staf()}
+else if(['kasir','makanan','minuman','pelayan'].includes(layar)){judul.textContent='Layar '+layar;staf()}
 else if(meja)pelanggan();
 else app.innerHTML='<p>Silakan scan QR di meja Anda.</p>';
 </script>
