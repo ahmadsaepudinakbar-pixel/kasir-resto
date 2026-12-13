@@ -95,7 +95,7 @@ function daftar(){
   app.innerHTML=editHtml+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>
    `<div class="box item">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy">`:''}<div class="inf"><b>${esc(m.nama)}</b><div>${rp(m.harga)}</div>
    <div class="row qt"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div></div>`).join('')
-   +(pilih.length?`<div class="bar"><button onclick="${editId?'simpanUbah(this)':'tanyaBayar(this)'}">${editId?'Simpan perubahan':'Kirim pesanan'}, ${rp(total)}</button></div>`:'');
+   +(pilih.length?`<div class="bar"><button onclick="${editId?'simpanUbah(this)':layar==='pelayan'?'dataPesanan()':'tanyaBayar(this)'}">${editId?'Simpan perubahan':layar==='pelayan'?'Lanjut isi data pesanan':'Kirim pesanan'}, ${rp(total)}</button></div>`:'');
 }
 function ubah(id,d){qty[id]=Math.min(50,Math.max(0,(qty[id]||0)+d));daftar()}
 function ambilId(d){
@@ -123,11 +123,10 @@ function sheetBayar(H,judul,aktif,pilih){
   document.body.append(ov);
 }
 function tanyaBayar(b){
-  if(layar==='pelayan')return kirim(b,'kasir');
   sheetBayar(hitung(),'Konfirmasi pembayaran',null,m=>kirim(b,m));
 }
 async function simpanMetode(){
-  if(!pes||!pes.id||layar==='pelayan')return;
+  if(!pes||!pes.id)return;
   await db.rpc('atur_metode',{p_id:+pes.id,p_meja:pes.meja,p_nama:pes.nama,p_metode:pes.metode});   // gagal = abaikan, tidak mengganggu pelanggan
 }
 function ubahMetode(){
@@ -148,7 +147,7 @@ async function kirim(b,metode='kasir'){
 // Layar "Pesanan terkirim" (digambar ulang setelah ubah pesanan / ubah metode)
 function tampilTerkirim(){
   const {id:noPes,H,rincian,metode}=pes, dulu=pg.bayar==='dulu', pel=layar==='pelayan';
-  const ket=pel?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
+  const ket=pel&&metode!=='qr'?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
     :metode==='qr'?(dulu?'Scan QR di bawah untuk membayar, lalu tunjukkan bukti pembayaran ke kasir. Pesanan diproses setelah pembayaran diterima.':'Scan QR di bawah untuk membayar, lalu tunjukkan layar ini ke kasir.')
     :pes.dt?(dulu?'Silakan maju ke loket pembayaran. Pesanan diproses setelah pembayaran diterima.':'Silakan maju ke loket pembayaran dan ambil pesanan.')
     :(dulu?'Silakan bayar di kasir. Pesanan diproses setelah pembayaran diterima.':'Silakan bayar di kasir.');
@@ -347,24 +346,38 @@ async function staf(){
   peran(layar);
 }
 
-// ---------- Pelayan: input pesanan manual ----------
+// ---------- Pelayan / display: menu dulu, lalu data pesanan, lalu pembayaran ----------
+let isian={jn:'meja',mj:'',nm:'',pl:''};
 async function pelayan(){
   menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
   await muatBiaya();
-  qty={};
-  app.innerHTML=`<div class="box"><h2>Input pesanan</h2>
+  qty={};tabAktif='';isian={jn:'meja',mj:'',nm:'',pl:''};
+  daftar();scrollTo(0,0);
+}
+function dataPesanan(){
+  const H=hitung();
+  app.innerHTML=`<div class="box"><h2>Data pesanan</h2>
+   <div class="rinci">${rincianKeranjang().map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span><span>${rp(i.sub)}</span></div>`).join('')}${H.rin.map(r=>`<div class="row"><span>${esc(r.nama)}</span><span>${rp(r.jumlah)}</span></div>`).join('')}<div class="row tot"><b>Total</b><b>${rp(H.total)}</b></div></div>
    <select id="jn" style="width:100%;margin-bottom:10px"><option value="meja">Meja</option><option value="dt">Drive Thru</option></select>
    <input id="mj" inputmode="numeric" placeholder="Nomor meja (mis. 5)" maxlength="3">
    <input id="nm" placeholder="Nama pemesan (wajib)" maxlength="30">
-   <input id="pl" placeholder="Plat nomor (mis. E 1234 AB)" maxlength="12" autocapitalize="characters" hidden>
-   <button id="mulai">Pilih menu</button></div>`;
-  jn.onchange=()=>{const d=jn.value==='dt';mj.hidden=d;pl.hidden=!d};
-  mulai.onclick=()=>{
-    const n=nm.value.trim();
-    if(jn.value==='dt'){const pk=pl.value.trim().toUpperCase();if(!n||!pk)return;dt=true;meja='DT';nama=n+' / '+pk}
-    else{const m=mj.value.trim();if(!m||!n)return;dt=false;meja=m.padStart(2,'0');nama=n}
-    daftar();
+   <input id="pl" placeholder="Plat nomor (mis. E 1234 AB)" maxlength="12" autocapitalize="characters">
+   <p id="er" style="color:var(--m);margin:0 0 8px"></p>
+   <button id="lanjut" style="width:100%">Lanjut ke pembayaran</button>
+   <button class="q" id="kembali" style="width:100%;margin-top:8px">Kembali ke menu</button></div>`;
+  const atur=()=>{const d=jn.value==='dt';mj.hidden=d;pl.hidden=!d};
+  jn.value=isian.jn;mj.value=isian.mj;nm.value=isian.nm;pl.value=isian.pl;atur();
+  const simpan=()=>isian={jn:jn.value,mj:mj.value,nm:nm.value,pl:pl.value};
+  jn.onchange=()=>{atur();simpan()};mj.oninput=nm.oninput=pl.oninput=simpan;
+  kembali.onclick=()=>{daftar();scrollTo(0,0)};
+  lanjut.onclick=()=>{
+    const n=nm.value.trim(),d=jn.value==='dt',nomor=(d?pl.value:mj.value).trim();
+    if(!nomor||!n)return er.textContent=d?'Isi nama pemesan dan plat nomor.':'Isi nomor meja dan nama pemesan.';
+    er.textContent='';
+    dt=d;meja=d?'DT':nomor.padStart(2,'0');nama=d?n+' / '+nomor.toUpperCase():n;
+    sheetBayar(hitung(),'Metode pembayaran',null,m=>kirim(lanjut,m));
   };
+  scrollTo(0,0);
 }
 
 // ---------- Layar status pesanan (untuk TV/monitor) ----------
