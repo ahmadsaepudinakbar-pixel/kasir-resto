@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Display Antrian Pesanan - Resto Kalensari</title>
+<style>
+:root{--g1:#14532d;--g2:#16a34a;--lime:#84cc16;--or:#f97316;--red:#dc2626;--tx:#0f1a14}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:#fff;color:var(--tx);display:flex;flex-direction:column;overflow:hidden}
+
+/* ---------- Header ---------- */
+header{display:grid;grid-template-columns:1fr 1.7fr 1fr;align-items:center;gap:1.5vw;padding:1.2vh 2vw .4vh}
+.logo{display:flex;align-items:center;gap:.9vw;font-weight:800;line-height:1;font-size:clamp(16px,2.3vw,44px)}
+.logo .ik{font-size:1.9em}
+.logo b{display:block;color:var(--g2)}
+.judul{text-align:center;font-weight:800;font-size:clamp(18px,2.9vw,56px);border-left:.15vw solid #222;border-right:.15vw solid #222;padding:.6vh 0}
+.waktu{text-align:right;font-size:clamp(12px,1.35vw,26px);font-weight:600}
+.waktu #jam{display:block;font-size:2.4em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.gelombang{display:block;width:100%;height:3.2vh;flex:none}
+
+/* ---------- Isi ---------- */
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:1.6vw;padding:1.2vh 1.2vw 0}
+.kol{display:flex;flex-direction:column;min-height:0;border-radius:1.6vw;overflow:hidden;background:#fff}
+.kol h2{margin:0;display:flex;align-items:center;justify-content:center;gap:1vw;height:13vh;font-size:clamp(20px,3.2vw,62px);font-weight:800;color:#fff;line-height:1}
+.kol h2 .ik{font-size:1.1em}
+.kol .isi{flex:1;min-height:0;padding:1.2vh .9vw .6vh;overflow:hidden}
+.proses{border:.25vw solid var(--or)}
+.proses h2{background:linear-gradient(135deg,#ea580c,#f97316)}
+.selesai{border:.25vw solid var(--g1)}
+.selesai h2{background:linear-gradient(135deg,var(--g1),var(--g2))}
+
+.baris>div:first-child{min-width:0}
+.baris{display:flex;align-items:center;justify-content:space-between;gap:1vw;height:10.2vh;margin-bottom:1vh;padding:0 1.2vw;border-radius:1.1vw;background:#fdf3ea}
+.selesai .baris{background:#edf9ef}
+.baris .no{font-size:clamp(22px,3.1vw,60px);font-weight:800;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.baris .lok{font-size:clamp(11px,1.15vw,22px);color:#6b5a53;margin-top:.3vh;white-space:nowrap}
+.baris .st{display:flex;align-items:center;gap:.6vw;padding-left:1vw;border-left:.12vw solid #cbbab2;font-size:clamp(12px,1.5vw,30px);font-weight:700;white-space:nowrap}
+.ik-jam{display:grid;place-items:center;width:2.6vw;height:2.6vw;min-width:26px;min-height:26px;border:.3vw solid #f5b800;border-radius:50%;font-size:1.5vw}
+.ik-cek{display:grid;place-items:center;width:2.6vw;height:2.6vw;min-width:26px;min-height:26px;border-radius:50%;background:var(--g2);color:#fff;font-size:1.6vw;font-weight:800}
+.lagi{text-align:center;color:#6b5a53;font-size:clamp(12px,1.3vw,24px);padding:.4vh 0}
+.kosong{text-align:center;color:#9b8a83;padding:4vh 0;font-size:clamp(14px,1.6vw,30px)}
+
+/* ---------- Tengah: pesanan siap diambil ---------- */
+.tengah{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:0}
+.lonceng{font-size:clamp(60px,9vw,170px);line-height:1;filter:drop-shadow(0 .6vh .8vh rgba(0,0,0,.25))}
+.lonceng.bunyi{animation:goyang .6s ease-in-out infinite;transform-origin:50% 10%}
+.banner{width:100%;margin-top:-.5vh;padding:2vh 1vw;border-radius:2.2vw;text-align:center;font-weight:800;line-height:1.05;font-size:clamp(26px,4.3vw,84px);color:#fff;background:linear-gradient(180deg,var(--g2),var(--g1));border:.35vw solid var(--lime);text-shadow:0 .3vh .5vh rgba(0,0,0,.35)}
+.kartuB{width:100%;margin-top:1.6vh;padding:2vh 1vw 2.4vh;border-radius:2.2vw;text-align:center;background:#fff;border:.45vw solid var(--lime);box-shadow:0 0 2.5vw rgba(132,204,22,.5);flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.kartuB .nomor{font-size:clamp(46px,9.2vw,190px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:#0b1410}
+.kartuB .ket{margin-top:1vh;font-size:clamp(16px,2.2vw,42px);font-weight:700;color:#3b4a42}
+.kartuB.kosongB .nomor{color:#b7c4bb}
+.kartuB.baru{animation:denyut 1s ease-in-out infinite}
+@keyframes goyang{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}}
+@keyframes denyut{50%{transform:scale(1.03);box-shadow:0 0 4vw rgba(132,204,22,.9)}}
+
+/* ---------- Footer & kontrol ---------- */
+footer{height:4vh;flex:none;margin-top:.8vh;background:linear-gradient(180deg,var(--g2),var(--g1))}
+#aktif{position:fixed;right:1.5vw;bottom:5vh;z-index:5;padding:1.2vh 1.6vw;font:inherit;font-size:clamp(13px,1.3vw,24px);font-weight:700;border:0;border-radius:999px;background:#f5b800;color:#24150f;cursor:pointer;box-shadow:0 .3vh 1vh rgba(0,0,0,.3)}
+#err{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.96);text-align:center;font-size:clamp(18px,2.4vw,44px);line-height:1.6;padding:4vw}
+#err.on{display:flex}
+#err a{color:var(--g2);font-weight:700}
+@media(max-width:900px){body{overflow:auto}main{grid-template-columns:1fr}.kol h2{height:9vh}header{grid-template-columns:1fr}.judul{border:0}.waktu{text-align:center}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="ik">👨‍🍳</span><div>RESTO<b>KALENSARI</b></div></div>
+  <div class="judul">DISPLAY ANTRIAN PESANAN</div>
+  <div class="waktu"><span id="tgl"></span><span id="jam"></span></div>
+</header>
+<svg class="gelombang" viewBox="0 0 1600 40" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 26 C300 4 650 40 1000 16 C1250 0 1450 10 1600 22 L1600 40 L0 40Z" fill="#84cc16"/>
+  <path d="M0 34 C320 12 700 40 1050 24 C1300 12 1480 20 1600 30 L1600 40 L0 40Z" fill="#16a34a"/>
+</svg>
+
+<main>
+  <section class="kol proses"><h2><span class="ik">🍽️</span>SEDANG<br>DIPROSES</h2><div class="isi" id="kiri"></div></section>
+
+  <section class="tengah">
+    <div class="lonceng" id="lonceng">🔔</div>
+    <div class="banner">PESANAN<br>SIAP DIAMBIL</div>
+    <div class="kartuB kosongB" id="kartuB"><div class="nomor" id="nomorB">—</div><div class="ket" id="ketB">Menunggu pesanan selesai</div></div>
+  </section>
+
+  <section class="kol selesai"><h2><span class="ik">✅</span>SELESAI</h2><div class="isi" id="kanan"></div></section>
+</main>
+<footer></footer>
+
+<button id="aktif">🔊 Aktifkan suara &amp; layar penuh</button>
+<div id="err"><div>Layar belum bisa membaca pesanan.<br>Masuk staf dulu di <a href="index.html?layar=staf">index.html?layar=staf</a>,<br>lalu buka kembali halaman ini.</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Samakan dengan index.html
+const URL_SB='https://lepuanmhwmltgiyrhghc.supabase.co', KEY='sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
+const db=supabase.createClient(URL_SB,KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MAKS=5;            // baris maksimal per daftar (kiri/kanan)
+const WAKTU_BARU=9000;   // lama pesanan baru ditonjolkan di tengah (ms)
+const kode=o=>'R-'+String(o.id).padStart(3,'0');
+const lokasi=o=>o.meja==='DT'?'Drive Thru':'Meja '+o.meja;
+const depan=o=>String(o.nama||'').split(' / ')[0];
+const siap=o=>{const k=[...new Set((o.items||[]).map(i=>i.kategori))];return k.length>0&&k.every(x=>o[x+'_selesai'])};
+
+let bayar='belakangan', dikenal=null, tengah=null, antre=[], sibuk=false, suara=false, ac=null, selesaiNow=[];
+
+// ---------- Tanggal & jam ----------
+function waktu(){
+  const d=new Date();
+  $('tgl').textContent=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
+  $('jam').textContent=d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+}
+waktu();setInterval(waktu,1000);
+
+// ---------- Suara ----------
+function bunyi(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    [660,880,1100].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.22;
+      o.frequency.value=f;o.connect(g);g.connect(ac.destination);
+      g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
+      o.start(t);o.stop(t+.2);
+    });
+  }catch(e){}
+}
+function umumkan(o){
+  if(!suara)return;
+  bunyi();
+  if(!('speechSynthesis' in window))return;
+  const tempat=o.meja==='DT'?'drive thru':'meja '+(+o.meja||o.meja);
+  const u=new SpeechSynthesisUtterance('Pesanan nomor '+o.id+', '+tempat+', sudah siap diambil');
+  u.lang='id-ID';
+  setTimeout(()=>speechSynthesis.speak(u),700);
+}
+$('aktif').onclick=function(){
+  suara=true;bunyi();this.remove();
+  if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
+};
+
+// ---------- Render ----------
+function barisProses(o){return `<div class="baris"><div><div class="no">${kode(o)}</div><div class="lok">${esc(lokasi(o))}</div></div><div class="st"><span class="ik-jam">🕒</span>Proses...</div></div>`}
+function barisSelesai(o){return `<div class="baris"><div><div class="no">${kode(o)}</div><div class="lok">${esc(lokasi(o))}</div></div><div class="st"><span class="ik-cek">✓</span>Selesai</div></div>`}
+function daftar(el,list,fn){
+  const t=list.slice(0,MAKS),sisa=list.length-t.length;
+  el.innerHTML=t.map(fn).join('')||'<div class="kosong">Tidak ada pesanan</div>';
+  if(sisa>0)el.insertAdjacentHTML('beforeend',`<div class="lagi">+${sisa} pesanan lainnya</div>`);
+}
+function renderKanan(){daftar($('kanan'),selesaiNow.filter(o=>!tengah||o.id!==tengah.id),barisSelesai)}
+function renderTengah(animasi){
+  const o=tengah;
+  $('kartuB').className='kartuB'+(o?'':' kosongB')+(o&&animasi?' baru':'');
+  $('lonceng').className='lonceng'+(o&&animasi?' bunyi':'');
+  $('nomorB').textContent=o?kode(o):'—';
+  $('ketB').textContent=o?lokasi(o)+(depan(o)?' · '+depan(o):''):'Menunggu pesanan selesai';
+}
+
+// Tampilkan pesanan baru selesai di tengah, satu per satu
+function prosesAntre(){
+  if(sibuk||!antre.length)return;
+  sibuk=true;
+  tengah=antre.shift();
+  renderTengah(true);renderKanan();umumkan(tengah);
+  setTimeout(()=>{sibuk=false;renderTengah(false);prosesAntre()},WAKTU_BARU);
+}
+
+// ---------- Ambil data ----------
+async function segarkan(){
+  const a=new Date();a.setHours(0,0,0,0);
+  const p=await db.from('pengaturan').select('*');
+  if(!p.error){const x=Object.fromEntries(p.data.map(r=>[r.kunci,r.nilai]));if(x.bayar)bayar=x.bayar}
+  const K='id,meja,nama,items,lunas,makanan_selesai,minuman_selesai';
+  const cari=k=>db.from('pesanan').select(k).gte('dibuat',a.toISOString()).order('id',{ascending:false}).limit(100);
+  let r=await cari(K+',diambil'),adaKolom=!r.error;
+  if(r.error)r=await cari(K);
+  $('err').classList.toggle('on',!!r.error);
+  if(r.error)return;
+
+  let list=r.data.filter(o=>!o.diambil);
+  if(bayar==='dulu')list=list.filter(o=>o.lunas);          // belum bayar = belum masuk antrian
+  let selesai=list.filter(siap);                            // terbaru di atas
+  if(!adaKolom)selesai=selesai.slice(0,8);
+  const proses=list.filter(o=>!siap(o)).reverse();          // terlama di atas
+  selesaiNow=selesai;
+
+  // pesanan yang baru selesai sejak pengecekan terakhir
+  if(dikenal)selesai.slice().reverse().forEach(o=>{if(!dikenal.has(o.id))antre.push(o)});
+  dikenal=new Set(selesai.map(o=>o.id));
+
+  // jika yang di tengah sudah diambil/hilang, ganti dengan yang terbaru
+  if(!sibuk&&(!tengah||!dikenal.has(tengah.id))){
+    tengah=selesai[0]||null;
+    renderTengah(false);
+  }
+  daftar($('kiri'),proses,barisProses);
+  renderKanan();
+  prosesAntre();
+}
+renderTengah(false);
+segarkan();setInterval(segarkan,4000);
+</script>
+</body>
+</html>
