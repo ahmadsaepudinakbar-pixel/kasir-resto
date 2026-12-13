@@ -118,9 +118,11 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
       <label>Nama menu<input id="mNama" maxlength="60"></label>
       <label>Harga (Rp)<input id="mHarga" type="number" inputmode="numeric" min="0"></label>
-      <label>Kategori<input id="mKat" maxlength="30" list="kats" placeholder="Mis. Nasi, Ayam, Es"></label><datalist id="kats"></datalist>
+      <label>Kategori<select id="mKat"><option>Makanan</option><option>Minuman</option><option>Cemilan</option><option value="">Lainnya (ketik manual)</option></select></label>
+      <label id="wSuhu" hidden>Penyajian<select id="mSuhu"><option>Dingin</option><option>Panas</option></select></label>
+      <label id="wLain" hidden>Nama kategori<input id="mLain" maxlength="30" list="kats" autocomplete="off"></label><datalist id="kats"></datalist>
       <label>Dicetak di<select id="mLayar"><option value="makanan">Dapur Makanan</option><option value="minuman">Dapur Minuman</option></select></label>
-      <button class="pill ok" id="mSimpan">Simpan menu</button><p id="mErr" role="alert" style="margin-top:8px"></p>
+      <button class="pill ok" id="mSimpan">Simpan menu</button> <button class="pill" id="mBatal" hidden>Batal</button><p id="mErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="menu"><h2>Daftar Menu</h2><div id="menus"></div></div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
@@ -176,9 +178,29 @@ async function daftarMenu(){
   if(r.error){$('menus').textContent=r.error.message;return}
   MN=r.data;
   $('kats').innerHTML=[...new Set(MN.map(m=>m.grup).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
-  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
+  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
 }
+let editId=null;
+function kosong(){
+  editId=null;['mImg','mNama','mHarga','mLain'].forEach(i=>$(i).value='');
+  $('mKat').value='Makanan';$('mKat').onchange();$('mErr').textContent='';$('mBatal').hidden=true;
+  document.querySelector('[data-s="menu"] h2').textContent='Tambah Menu';$('mSimpan').textContent='Simpan menu';
+}
+function ubah(m){
+  kosong();editId=m.id;$('mNama').value=m.nama;$('mHarga').value=m.harga;
+  const g=m.grup||'',minum=g.match(/^Minuman ?(Panas|Dingin)?$/);
+  $('mKat').value=!g?(m.kategori==='minuman'?'Minuman':'Makanan'):minum?'Minuman':['Makanan','Cemilan'].includes(g)?g:'';
+  $('mKat').onchange();
+  if(minum?.[1])$('mSuhu').value=minum[1];
+  if($('mKat').value==='')$('mLain').value=g;
+  $('mLayar').value=m.kategori;$('mBatal').hidden=false;
+  document.querySelector('[data-s="menu"] h2').textContent='Ubah Menu';$('mSimpan').textContent='Simpan perubahan';
+  $('mErr').textContent=m.foto?'Kosongkan gambar kalau fotonya tidak diganti.':'';
+  scrollTo({top:0,behavior:'smooth'});
+}
+$('mBatal').onclick=()=>kosong();
 $('menus').onclick=async e=>{
+  const u=MN.find(x=>x.id==e.target.dataset.edit);if(u)return ubah(u);
   const m=MN.find(x=>x.id==e.target.dataset.id);if(!m)return;
   const r=await db.from('menu').update({aktif:!m.aktif}).eq('id',m.id);
   if(r.error)return alert(r.error.message);
@@ -189,8 +211,13 @@ async function kecil(f){
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   return new Promise(ok=>c.toBlob(ok,'image/jpeg',.8));
 }
+$('mKat').onchange=()=>{
+  const k=$('mKat').value;
+  $('wSuhu').hidden=k!=='Minuman';$('wLain').hidden=k!=='';
+  $('mLayar').value=k==='Minuman'?'minuman':'makanan';
+};
 $('mSimpan').onclick=async()=>{
-  const nama=$('mNama').value.trim(),harga=+$('mHarga').value,grup=$('mKat').value.trim(),f=$('mImg').files[0],info=t=>$('mErr').textContent=t;
+  const nama=$('mNama').value.trim(),harga=+$('mHarga').value,kat=$('mKat').value,grup=kat==='Minuman'?'Minuman '+$('mSuhu').value:kat||$('mLain').value.trim(),f=$('mImg').files[0],info=t=>$('mErr').textContent=t;
   if(!nama||!(harga>0)||!grup)return info('Isi nama, harga, dan kategori.');
   $('mSimpan').disabled=true;info('Menyimpan…');
   try{
@@ -200,9 +227,10 @@ $('mSimpan').onclick=async()=>{
       if(u.error)throw u.error;
       foto=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
     }
-    const r=await db.from('menu').insert({nama,harga,grup,kategori:$('mLayar').value,aktif:true,...(foto&&{foto})});
+    const isi={nama,harga,grup,kategori:$('mLayar').value,...(foto&&{foto})};
+    const r=await(editId?db.from('menu').update(isi).eq('id',editId):db.from('menu').insert({...isi,aktif:true}));
     if(r.error)throw r.error;
-    ['mImg','mNama','mHarga','mKat'].forEach(i=>$(i).value='');info('Menu tersimpan.');daftarMenu();
+    kosong();info('Menu tersimpan.');daftarMenu();
   }catch(e){info('Gagal: '+e.message)}
   $('mSimpan').disabled=false;
 };
@@ -253,6 +281,7 @@ $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}
 const SUB={staf:'Tambah Staf',menu:'Tambah Menu',qr:'Tambah QR'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
+  kosong();
   $('dash').hidden=!!sub;$('set').hidden=!sub;$('sub').hidden=!sub;
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
