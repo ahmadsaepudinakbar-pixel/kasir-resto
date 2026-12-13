@@ -23,6 +23,8 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 .item{display:flex;align-items:center;gap:12px}.item img{width:128px;height:128px;object-fit:cover;border-radius:10px;flex:none}
 .inf{flex:1;min-width:0}.qt{justify-content:flex-start;gap:12px;margin-top:8px;flex-wrap:wrap}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}.sheet{background:#fff;width:100%;max-width:720px;border-radius:16px 16px 0 0;padding:18px 18px 22px}.sheet h2{margin:0 0 4px}.sheet button{width:100%;margin-top:10px;padding:14px}.sheet .pil{text-align:left;background:#fff;color:var(--t);border:2px solid var(--m)}.sheet .pil small{display:block;font-weight:400;color:#6b5a53}.qris{display:block;max-width:260px;width:100%;margin:10px auto;border-radius:8px}
+.nomor{text-align:center;margin:14px 0;padding:14px;border:2px dashed var(--m);border-radius:12px;background:#fff8e1}.nomor small{display:block;color:#6b5a53}.nomor .no{font-size:2.4rem;font-weight:800;color:var(--m);line-height:1.2}.nomor .kode{display:inline-block;margin-top:10px;padding:10px;background:#fff;border-radius:8px}
+.stat{margin:12px 0;padding:12px;border-radius:10px;background:#f1e6e2;text-align:center;font-weight:700}.stat.siap{background:#1f8a3b;color:#fff;font-size:1.2rem}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 </style>
@@ -74,6 +76,7 @@ async function pelanggan(){
 let tabAktif='';
 function pilihTab(t){tabAktif=t;daftar();scrollTo(0,0)}
 function daftar(){
+  clearInterval(pollPes);
   const pilih=menu.filter(m=>qty[m.id]);
   const total=hitung().total;
   const gn=m=>m.grup||'Lainnya';
@@ -111,6 +114,10 @@ async function kirim(b,metode='kasir'){
   const items=Object.entries(qty).filter(([,q])=>q).map(([id,q])=>({id:+id,qty:q}));
   const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
   if(r.error){b.disabled=false;return alert('Gagal mengirim: '+r.error.message)}
+  let noPes=r.data;
+  if(Array.isArray(noPes))noPes=noPes[0];
+  if(noPes&&typeof noPes==='object')noPes=noPes.id??noPes.buat_pesanan??Object.values(noPes)[0];
+  noPes=(noPes!==null&&noPes!==undefined&&noPes!=='')?String(noPes):'';
   qty={};
   const dulu=pg.bayar==='dulu';
   const ket=layar==='pelayan'?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
@@ -118,7 +125,30 @@ async function kirim(b,metode='kasir'){
     :dt?(dulu?'Silakan maju ke loket pembayaran. Pesanan diproses setelah pembayaran diterima.':'Silakan maju ke loket pembayaran dan ambil pesanan.')
     :(dulu?'Silakan bayar di kasir. Pesanan diproses setelah pembayaran diterima.':'Silakan bayar di kasir.');
   const qr=metode==='qr'?`<p><b>Total ${rp(total)}</b></p>${pg.qris?`<img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran">`:'<p><i>QR pembayaran belum tersedia. Silakan bayar di kasir.</i></p>'}`:'';
-  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${ket}</p>${qr}${layar==='pelayan'?'<button onclick="pelayan()">Pesanan baru</button> ':''}<button class="q" onclick="daftar()">Tambah pesanan</button></div>`;
+  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2>${noPes?`<div class="nomor"><small>Nomor pesanan Anda</small><div class="no">#${esc(noPes)}</div>${metode==='qr'?'':'<div class="kode" id="qrPesanan"></div><small>Tunjukkan kode ini ke kasir</small>'}</div><div class="stat" id="stPes">Memeriksa status pesanan…</div>`:''}<p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${ket}</p>${qr}${layar==='pelayan'?'<button onclick="pelayan()">Pesanan baru</button> ':''}<button class="q" onclick="daftar()">Tambah pesanan</button></div>`;
+  if(noPes){const el=document.getElementById('qrPesanan');if(el)new QRCode(el,{text:'PESANAN-'+noPes,width:180,height:180});if(layar==='pelayan')document.getElementById('stPes')?.remove();else pantau(+noPes)}
+}
+// Status pesanan untuk pelanggan: dicek tiap 5 detik
+let pollPes=null;
+function pantau(id){
+  clearInterval(pollPes);
+  let sudahSiap=false;
+  const cekStatus=async()=>{
+    const e=document.getElementById('stPes');
+    if(!e){clearInterval(pollPes);return}
+    const r=await db.from('pesanan').select('items,lunas,makanan_selesai,minuman_selesai').eq('id',id).maybeSingle();
+    if(r.error||!r.data){e.style.display='none';clearInterval(pollPes);return}
+    const o=r.data,kat=[...new Set((o.items||[]).map(i=>i.kategori))];
+    const siap=kat.length>0&&kat.every(k=>o[k+'_selesai']);
+    if(siap){
+      e.className='stat siap';
+      e.textContent=dt?'✅ Pesanan siap! Silakan ambil di loket.':'✅ Pesanan siap diambil!';
+      if(!sudahSiap&&navigator.vibrate)navigator.vibrate([300,150,300]);
+      sudahSiap=true;clearInterval(pollPes);
+    }else if(pg.bayar==='dulu'&&!o.lunas){e.className='stat';e.textContent='⏳ Menunggu pembayaran'}
+    else{e.className='stat';e.textContent='👨‍🍳 Pesanan sedang disiapkan'}
+  };
+  cekStatus();pollPes=setInterval(cekStatus,5000);
 }
 
 // ---------- Kasir & dapur ----------
