@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resto Admin Kalensari</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1622;--side:#0b111b;--card:#18212f;--line:#2b384a;--text:#eef3f8;--mute:#9fadbf;--teal:#14c9c3;--green:#2fd178;--orange:#f59e2c;--blue:#2e8ee8;--red:#ff5358;--purple:#7460c8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.35 Figtree,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr)}
+aside{background:var(--side);padding:18px 10px;min-height:100vh}
+.logo{display:flex;gap:10px;align-items:center;margin:0 6px 24px;font-size:18px;font-weight:700}
+.logo small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+nav a{display:flex;align-items:center;gap:16px;padding:13px 16px;border-radius:10px;color:var(--text);text-decoration:none;font-size:16px;cursor:pointer}
+nav a.on{background:linear-gradient(90deg,#0b8f8d,#0d6468);font-weight:700}
+nav b{margin-left:auto;background:var(--red);border-radius:8px;padding:1px 7px;font-size:12px}
+.i{width:24px;height:24px;flex:none;display:grid;place-items:center;border:1.5px dashed currentColor;border-radius:6px;opacity:.7}
+.i img{width:100%;height:100%;object-fit:contain}
+.i.has{border:0;opacity:1}
+main{padding:20px;display:grid;gap:18px;align-content:start}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+header h1{font-size:30px;line-height:1.1}
+header p,.mute{color:var(--mute)}
+.right{margin-left:auto;display:flex;gap:14px;align-items:center}
+.pill{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:none;color:inherit;font:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+#burger{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+h2{font-size:18px;display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center}
+.stat .box{width:66px;height:66px;border-radius:14px;display:grid;place-items:center;background:var(--c)}
+.box .i{width:34px;height:34px}
+.stat strong{display:block;font-size:26px}
+.stat em{grid-column:1/-1;font-style:normal;color:var(--green)}
+.stat em.down{color:var(--red)}
+.mid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.all{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.left{display:grid;gap:16px;min-width:0}
+svg{width:100%;height:auto;display:block;fill:var(--mute);font-size:12px}
+.st{display:flex;align-items:center;gap:12px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:10px;padding:11px 12px;margin-bottom:8px}
+.st b{margin-left:auto;font-size:20px;color:var(--c)}
+.act{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dot{width:40px;height:40px;border-radius:50%;background:var(--c);display:grid;place-items:center;flex:none}
+.act time{margin-left:auto;font-size:12px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{background:#222d3d}
+.food{width:64px;height:38px;border-radius:50%;background:#2a3547}
+.tag{display:inline-flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--c) 28%,transparent);border-radius:8px;padding:6px 12px;font-weight:700}
+.tag .i{width:16px;height:16px}
+a.more{margin-left:auto;color:var(--teal);font-size:14px;text-decoration:none}
+[hidden]{display:none!important}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.role{display:grid;gap:8px;justify-items:center;background:#222d3d;border:1px solid var(--line);border-radius:12px;padding:18px;font-weight:700}
+.role:hover{border-color:var(--teal)}
+.role .i{width:36px;height:36px}
+dialog{margin:auto;width:min(360px,92vw);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px}
+dialog::backdrop{background:#000a}
+dialog label{display:block;margin-bottom:12px}
+dialog input{display:block;width:100%;margin-top:6px;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.pill.ok{background:#0b8f8d}
+#err{color:var(--red);margin-bottom:8px}
+#staf .act{align-items:center}
+#staf button{margin-left:auto}
+@media(max-width:1200px){.all{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){.app{grid-template-columns:1fr}aside{position:fixed;inset:0 auto 0 0;width:240px;z-index:9;transform:translateX(-100%);transition:transform .2s;overflow:auto;padding-top:calc(18px + env(safe-area-inset-top,0px))}aside.open{transform:none}#burger{display:block}.mid{grid-template-columns:1fr}main{padding:14px}header h1{font-size:24px}.stats{gap:10px}.stat{grid-template-columns:1fr;padding:12px}.stat .box{width:44px;height:44px}.box .i{width:24px;height:24px}.stat strong{font-size:20px}}
+
+input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+#login{max-width:340px;margin:12vh auto}
+.foto{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#2a3547;flex:none}
+.qr{background:#fff;padding:10px;border-radius:8px;width:max-content}
+</style>
+</head>
+<body>
+<div class="card" id="login" style="margin-inline:auto">
+  <h2>Masuk Admin</h2>
+  <label>Kata sandi<input id="pw" type="password" autocomplete="current-password"></label>
+  <button class="pill ok" id="masuk">Masuk</button><p id="er" role="alert" style="color:var(--red);margin-top:8px"></p>
+</div>
+<div class="app" id="app" hidden>
+<aside id="side">
+  <div class="logo"><span class="i" data-i="logo" style="width:46px;height:46px"></span><div>RESTO ADMIN<small>Kalensari</small></div></div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <header>
+    <button class="pill" id="burger" aria-label="Buka menu">☰</button>
+    <div><h1 id="h1">Dashboard</h1><p id="tgl"></p></div>
+    <div class="right"><button class="pill" id="keluar">Keluar</button></div>
+  </header>
+  <section id="dash" class="left">
+    <div class="stats" id="stats"></div>
+    <div class="all"><div class="left">
+      <div class="mid"><div class="card"><h2>Penjualan 7 hari</h2><svg id="chart" viewBox="0 0 520 240"></svg></div><div class="card"><h2>Status Pesanan</h2><div id="status"></div></div></div>
+      <div class="card"><h2>Pesanan Terbaru</h2><div class="scroll"><table><thead><tr><th>No.</th><th>Pelanggan</th><th>Meja</th><th>Total</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+    </div><div class="card"><h2>Aktivitas Terbaru</h2><div id="acts"></div></div></div>
+  </section>
+  <section id="set" class="left" hidden>
+    <div class="card"><h2>Staf</h2><div id="staf"></div><p class="mute" style="margin-top:10px">Akun dan kata sandi dikelola di Supabase, menu Authentication, Users.</p></div>
+    <div class="card"><h2>Tambah Menu</h2>
+      <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
+      <label>Nama menu<input id="mNama" maxlength="60"></label>
+      <label>Harga (Rp)<input id="mHarga" type="number" inputmode="numeric" min="0"></label>
+      <label>Kategori<input id="mKat" maxlength="30" list="kats" placeholder="Mis. Nasi, Ayam, Es"></label><datalist id="kats"></datalist>
+      <label>Dicetak di<select id="mLayar"><option value="makanan">Dapur Makanan</option><option value="minuman">Dapur Minuman</option></select></label>
+      <button class="pill ok" id="mSimpan">Simpan menu</button><p id="mErr" role="alert" style="margin-top:8px"></p>
+    </div>
+    <div class="card"><h2>Daftar Menu</h2><div id="menus"></div></div>
+    <div class="card"><h2>Kode QR</h2>
+      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
+      <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
+      <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
+    </div>
+  </section>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// Isi ikon di sini, contoh: logo:'icons/logo.png'
+const ICONS={};
+const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
+const ADMIN='admin@resto.asep', BASE=new URL('./',location.href).href;
+const $=id=>document.getElementById(id);
+const rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ic=n=>`<span class="i" data-i="${n}"></span>`;
+const ikon=()=>document.querySelectorAll('[data-i]').forEach(e=>{const s=ICONS[e.dataset.i];if(s){e.classList.add('has');e.innerHTML=`<img src="${s}" alt="">`}});
+const meja=o=>o.meja==='DT'?'Drive Thru':'Meja '+esc(o.meja);
+const matang=o=>['makanan','minuman'].every(k=>!o.items.some(i=>i.kategori===k)||o[k+'_selesai']);
+const status=o=>!matang(o)?['Diproses','var(--orange)']:o.lunas?['Selesai','var(--green)']:['Siap, belum bayar','var(--blue)'];
+
+async function dashboard(){
+  const awal=new Date();awal.setHours(0,0,0,0);awal.setDate(awal.getDate()-6);
+  const r=await db.from('pesanan').select('*').gte('dibuat',awal.toISOString()).order('id',{ascending:false});
+  if(r.error){$('tgl').textContent='Gagal memuat: '+r.error.message;return}
+  const hari=[...Array(7)].map((_,i)=>{const d=new Date(awal);d.setDate(d.getDate()+i);return d});
+  const per=hari.map(d=>r.data.filter(o=>new Date(o.dibuat).toDateString()===d.toDateString()));
+  const uang=per.map(a=>a.filter(o=>o.lunas).reduce((t,o)=>t+o.total,0));
+  const ini=per[6], aktif=r.data.filter(o=>!o.lunas||!matang(o));
+  $('tgl').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('stats').innerHTML=[['pendapatan','#12875f','Pendapatan Hari Ini',rp(uang[6]),'Kemarin '+rp(uang[5])],
+    ['total','#12669f','Total Pesanan',ini.length,'Kemarin '+per[5].length],
+    ['diproses','#b56614','Pesanan Diproses',aktif.filter(o=>!matang(o)).length,'Belum selesai di dapur'],
+    ['meja','#54449a','Meja Terisi',new Set(aktif.filter(o=>o.meja!=='DT').map(o=>o.meja)).size,'Pesanan belum tuntas']]
+    .map(([n,c,l,v,d])=>`<div class="card stat"><div class="box" style="--c:${c}">${ic(n)}</div><div>${l}<strong>${v}</strong></div><em class="mute">${d}</em></div>`).join('');
+  $('status').innerHTML=['Diproses','Siap, belum bayar','Selesai'].map((s,i)=>`<div class="st" style="--c:var(--${['orange','blue','green'][i]})">${s}<b>${ini.filter(o=>status(o)[0]===s).length}</b></div>`).join('');
+  const max=Math.max(...uang,1),X=i=>40+i*73,Y=v=>190-v/max*150,pts=uang.map((v,i)=>X(i)+','+Y(v)).join(' ');
+  $('chart').innerHTML=`<polygon points="40,190 ${pts} 478,190" fill="#14c9c3" opacity=".22"/><polyline points="${pts}" fill="none" stroke="#14c9c3" stroke-width="3"/>`+
+    uang.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="#fff"/><text x="${X(i)}" y="${Y(v)-10}" text-anchor="middle">${v?(v/1000).toLocaleString('id-ID')+' rb':''}</text><text x="${X(i)}" y="215" text-anchor="middle">${hari[i].getDate()}/${hari[i].getMonth()+1}</text>`).join('');
+  $('rows').innerHTML=r.data.slice(0,8).map(o=>`<tr><td><b>#${o.id}</b></td><td>${esc(o.nama)}</td><td>${meja(o)}</td><td>${rp(o.total)}</td><td><span class="tag" style="--c:${status(o)[1]}">${status(o)[0]}</span></td></tr>`).join('')||'<tr><td colspan="5">Belum ada pesanan.</td></tr>';
+  $('acts').innerHTML=r.data.slice(0,5).map(o=>`<div class="act"><div><b>Pesanan #${o.id}: ${status(o)[0]}</b><div class="mute">${meja(o)}, ${rp(o.total)}</div></div><time>${new Date(o.dibuat).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</time></div>`).join('')||'<p class="mute">Belum ada aktivitas.</p>';
+  ikon();
+}
+
+let MN=[];
+async function daftarMenu(){
+  const r=await db.from('menu').select('*').order('kategori').order('id');
+  if(r.error){$('menus').textContent=r.error.message;return}
+  MN=r.data;
+  $('kats').innerHTML=[...new Set(MN.map(m=>m.grup).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
+  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
+}
+$('menus').onclick=async e=>{
+  const m=MN.find(x=>x.id==e.target.dataset.id);if(!m)return;
+  const r=await db.from('menu').update({aktif:!m.aktif}).eq('id',m.id);
+  if(r.error)return alert(r.error.message);
+  daftarMenu();
+};
+async function kecil(f){
+  const im=await createImageBitmap(f),s=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.8));
+}
+$('mSimpan').onclick=async()=>{
+  const nama=$('mNama').value.trim(),harga=+$('mHarga').value,grup=$('mKat').value.trim(),f=$('mImg').files[0],info=t=>$('mErr').textContent=t;
+  if(!nama||!(harga>0)||!grup)return info('Isi nama, harga, dan kategori.');
+  $('mSimpan').disabled=true;info('Menyimpan…');
+  try{
+    let foto=null;
+    if(f){
+      const path=Date.now()+'.jpg',u=await db.storage.from('menu').upload(path,await kecil(f),{contentType:'image/jpeg'});
+      if(u.error)throw u.error;
+      foto=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
+    }
+    const r=await db.from('menu').insert({nama,harga,grup,kategori:$('mLayar').value,aktif:true,...(foto&&{foto})});
+    if(r.error)throw r.error;
+    ['mImg','mNama','mHarga','mKat'].forEach(i=>$(i).value='');info('Menu tersimpan.');daftarMenu();
+  }catch(e){info('Gagal: '+e.message)}
+  $('mSimpan').disabled=false;
+};
+
+function buatQr(){
+  const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
+  const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':'?layar=pelayan');
+  $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;
+}
+$('qJenis').onchange=$('qNo').oninput=buatQr;
+
+$('staf').innerHTML=[['Kasir','kasir'],['Dapur Makanan','makanan'],['Dapur Minuman','minuman'],['Display / Pelayan','pelayan']].map(([n,k])=>`<div class="act"><b>${n}</b><a class="more" href="${BASE}?layar=${k}">Buka layar</a></div>`).join('');
+$('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
+$('nav').onclick=e=>{
+  const a=e.target.closest('a');if(!a)return;
+  const s=a.dataset.m==='Pengaturan';
+  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x===a));
+  $('set').hidden=!s;$('dash').hidden=s;$('h1').textContent=a.dataset.m;$('side').classList.remove('open');
+  s?daftarMenu():dashboard();
+};
+$('burger').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
+document.querySelector('main').onclick=()=>$('side').classList.remove('open');
+
+let jalan;
+async function mulai(){
+  const {data:{session}}=await db.auth.getSession();
+  const ok=session?.user.email===ADMIN;
+  $('login').hidden=ok;$('app').hidden=!ok;
+  if(!ok)return;
+  ikon();buatQr();dashboard();
+  jalan=jalan||setInterval(()=>{if(!$('dash').hidden)dashboard()},10000);
+}
+$('masuk').onclick=async()=>{
+  const r=await db.auth.signInWithPassword({email:ADMIN,password:$('pw').value});
+  if(r.error)return $('er').textContent='Gagal masuk: '+r.error.message;
+  $('pw').value='';mulai();
+};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('masuk').click()};
+$('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};
+mulai();
+</script>
+</body>
+</html>
