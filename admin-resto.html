@@ -117,6 +117,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="card" data-s="staf"><h2>Daftar Staf</h2><div id="staf">Memuat…</div></div>
     <div class="card" data-s="menu"><h2>Tambah Menu</h2>
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
+      <img id="mPratinjau" alt="Pratinjau gambar menu" hidden style="width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:12px">
       <label>Nama menu<input id="mNama" maxlength="60"></label>
       <label>Harga (Rp)<input id="mHarga" type="number" inputmode="numeric" min="0"></label>
       <label>Kategori<select id="mKat"><option>Makanan</option><option>Minuman</option><option>Cemilan</option><option value="">Lainnya (ketik manual)</option></select></label>
@@ -207,13 +208,13 @@ async function daftarMenu(){
   $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
 }
 let editId=null;
-function kosong(){
+function kosong(){pratinjau('');
   editId=null;['mImg','mNama','mHarga','mLain'].forEach(i=>$(i).value='');
   $('mKat').value='Makanan';$('mKat').onchange();$('mErr').textContent='';$('mBatal').hidden=true;
   document.querySelector('[data-s="menu"] h2').textContent='Tambah Menu';$('mSimpan').textContent='Simpan menu';
 }
 function ubah(m){
-  kosong();editId=m.id;$('mNama').value=m.nama;$('mHarga').value=m.harga;
+  kosong();editId=m.id;pratinjau(m.foto);$('mNama').value=m.nama;$('mHarga').value=m.harga;
   const g=m.grup||'',minum=g.match(/^Minuman ?(Panas|Dingin)?$/);
   $('mKat').value=!g?(m.kategori==='minuman'?'Minuman':'Makanan'):minum?'Minuman':['Makanan','Cemilan'].includes(g)?g:'';
   $('mKat').onchange();
@@ -237,6 +238,15 @@ async function kecil(f,mx=700,q=.8){
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   return new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
 }
+let urlPratinjau='';
+function pratinjau(src){
+  const im=$('mPratinjau');
+  if(urlPratinjau){URL.revokeObjectURL(urlPratinjau);urlPratinjau=''}
+  if(src instanceof Blob)src=urlPratinjau=URL.createObjectURL(src);
+  im.hidden=!src;
+  if(src)im.src=src;else im.removeAttribute('src');
+}
+$('mImg').onchange=()=>pratinjau($('mImg').files[0]||(editId&&MN.find(x=>x.id==editId)?.foto)||'');
 $('mKat').onchange=()=>{
   const k=$('mKat').value;
   $('wSuhu').hidden=k!=='Minuman';$('wLain').hidden=k!=='';
