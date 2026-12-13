@@ -74,6 +74,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 .foto{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#2a3547;flex:none}
 .qr{background:#fff;padding:10px;border-radius:8px;width:max-content}
 .stat .box{background:none}.box .i.has{width:100%;height:100%}em .i{display:inline-block;width:18px;height:14px;vertical-align:middle}.st .i,.act>.i{width:36px;height:36px}
+.row2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -101,7 +102,16 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     </div><div class="card"><h2><span class="i" data-i="jam"></span>Aktivitas Terbaru</h2><div id="acts"></div></div></div>
   </section>
   <section id="set" class="left" hidden>
-    <div class="card"><h2>Staf</h2><div id="staf"></div><p class="mute" style="margin-top:10px">Akun dan kata sandi dikelola di Supabase, menu Authentication, Users.</p></div>
+    <div class="card"><h2>Tambah Staf</h2>
+      <div class="row2" id="peranBtn"></div>
+      <div id="fStaf" hidden>
+        <label>Nama<input id="sNama" maxlength="30" autocomplete="off"></label>
+        <label>Kata sandi<input id="sSandi" type="text" autocomplete="off" placeholder="Minimal 6 karakter"></label>
+        <label>Shift<select id="sShift"><option>Pagi</option><option>Siang</option><option>Malam</option></select></label>
+        <button class="pill ok" id="sSimpan">Simpan staf</button>
+      </div><p id="sErr" role="alert" style="margin-top:8px"></p>
+    </div>
+    <div class="card"><h2>Daftar Staf</h2><div id="staf">Memuat…</div></div>
     <div class="card"><h2>Tambah Menu</h2>
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
       <label>Nama menu<input id="mNama" maxlength="60"></label>
@@ -202,14 +212,48 @@ function buatQr(){
 }
 $('qJenis').onchange=$('qNo').oninput=buatQr;
 
-$('staf').innerHTML=[['Kasir','kasir'],['Dapur Makanan','makanan'],['Dapur Minuman','minuman'],['Display / Pelayan','pelayan']].map(([n,k])=>`<div class="act"><b>${n}</b><a class="more" href="${BASE}?layar=${k}">Buka layar</a></div>`).join('');
+const PERAN={kasir:'Kasir',makanan:'Dapur Makanan',minuman:'Dapur Minuman',pelayan:'Display / Pelayan'};
+let peran='';
+$('peranBtn').innerHTML=Object.entries(PERAN).map(([k,n])=>`<button class="pill" data-p="${k}">${n}</button>`).join('');
+$('peranBtn').onclick=e=>{
+  if(!e.target.dataset.p)return;
+  peran=e.target.dataset.p;
+  document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('ok',b===e.target));
+  $('fStaf').hidden=false;$('sSimpan').textContent='Simpan '+PERAN[peran];$('sErr').textContent='';$('sNama').focus();
+};
+async function panggil(body){
+  const r=await db.functions.invoke('kelola-staf',{body});
+  if(r.error)return {error:'Fungsi kelola-staf belum bisa dihubungi. Pastikan sudah di-deploy.'};
+  return r.data;
+}
+async function daftarStaf(){
+  const r=await panggil({aksi:'daftar'});
+  if(r.error){$('staf').textContent=r.error;return}
+  $('staf').innerHTML=r.staf.map(s=>`<div class="act"><div><b>${esc(s.nama)}</b><div class="mute">${PERAN[s.peran]}, shift ${esc(s.shift)}</div></div><button class="pill" style="margin-left:auto" data-id="${s.id}" data-n="${esc(s.nama)}">Hapus</button></div>`).join('')||'Belum ada staf.';
+}
+$('staf').onclick=async e=>{
+  const {id,n}=e.target.dataset;
+  if(!id||!confirm('Hapus akun '+n+'?'))return;
+  const r=await panggil({aksi:'hapus',id});
+  if(r.error)return alert(r.error);
+  daftarStaf();
+};
+$('sSimpan').onclick=async()=>{
+  const nama=$('sNama').value.trim(),sandi=$('sSandi').value,info=t=>$('sErr').textContent=t;
+  if(!nama||sandi.length<6)return info('Isi nama dan sandi minimal 6 karakter.');
+  $('sSimpan').disabled=true;info('Menyimpan…');
+  const r=await panggil({aksi:'tambah',peran,nama,sandi,shift:$('sShift').value});
+  $('sSimpan').disabled=false;
+  if(r.error)return info('Gagal: '+r.error);
+  $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
+};
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
   const s=a.dataset.m==='Pengaturan';
   document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x===a));
   $('set').hidden=!s;$('dash').hidden=s;$('h1').textContent=a.dataset.m;$('side').classList.remove('open');
-  s?daftarMenu():dashboard();
+  if(s){daftarStaf();daftarMenu()}else dashboard();
 };
 $('burger').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 document.querySelector('main').onclick=()=>$('side').classList.remove('open');

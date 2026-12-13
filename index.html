@@ -193,11 +193,9 @@ async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesa
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
-  if(session){judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
-  const R=ROLES[layar];
-  app.innerHTML=`<div class="box"><h2>Masuk sebagai ${R[0]}</h2><input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><button id="masuk">Masuk</button><p><small id="er"></small></p><a href="?layar=staf">Bukan ${R[0]}? Pilih peran lain</a></div>`;
-  const go=async()=>{const r=await db.auth.signInWithPassword({email:R[1],password:pw.value});if(r.error)return er.textContent='Sandi salah';staf()};
-  masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};
+  const u=session?.user;
+  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama)judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
+  peran(layar);
 }
 
 // ---------- Pelayan: input pesanan manual ----------
@@ -226,8 +224,13 @@ function pilihPeran(){
 }
 function peran(k){
   const R=ROLES[k];
-  app.innerHTML=`<div class="box"><h2>${R[0]}</h2><input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><button id="masuk">Masuk</button> <button class="q" onclick="pilihPeran()">Kembali</button><p><small id="er"></small></p></div>`;
-  const go=async()=>{const r=await db.auth.signInWithPassword({email:R[1],password:pw.value});if(r.error)return er.textContent='Sandi salah';location.href=location.pathname+'?layar='+k};
+  app.innerHTML=`<div class="box"><h2>${R[0]}</h2>${k==='admin'?'':'<input id="us" placeholder="Nama staf" autocomplete="username">'}<input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><button id="masuk">Masuk</button> <button class="q" onclick="pilihPeran()">Kembali</button><p><small id="er"></small></p></div>`;
+  const go=async()=>{const s=document.getElementById('us')?.value.toLowerCase().replace(/[^a-z0-9]/g,'');
+    const r=await db.auth.signInWithPassword({email:s?s+'@staf.resto.asep':R[1],password:pw.value});
+    if(r.error)return er.textContent='Nama atau sandi salah';
+    const u=r.data.user;
+    if(s&&u.app_metadata.peran!==k){await db.auth.signOut();return er.textContent='Akun ini bukan untuk '+R[0]}
+    location.href=location.pathname+'?layar='+k};
   masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};pw.focus();
 }
 
