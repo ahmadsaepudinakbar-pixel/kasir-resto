@@ -145,7 +145,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     </div>
     <div class="card" data-s="biaya"><h2>Daftar Biaya Tambahan</h2><div id="biayas">Memuat…</div></div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
-      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
+      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option><option value="staf">Masuk Staf</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
       <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
     </div>
@@ -334,7 +334,7 @@ $('biayas').onclick=async e=>{
 
 function buatQr(){
   const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
-  const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':'?layar=pelayan');
+  const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':j==='staf'?'?layar=staf':'?layar=pelayan');
   $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;
 }
 $('qJenis').onchange=$('qNo').oninput=buatQr;
