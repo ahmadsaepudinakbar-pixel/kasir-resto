@@ -17,6 +17,11 @@ button{background:var(--m);color:#fff;border:0;font-weight:700;cursor:pointer}
 button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 .bar{position:fixed;bottom:0;left:0;right:0;padding:12px}.bar button{width:100%;max-width:692px;display:block;margin:auto}
 .dtbox{border-left:6px solid var(--k);background:#fff8e1}.dt .q{min-width:60px;min-height:60px;font-size:1.5rem}.dt .box b{font-size:1.1rem}
+.tabs{display:flex;gap:8px;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;margin-bottom:6px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{background:#f1e6e2;color:var(--t);white-space:nowrap;border-radius:999px;flex:none}.tab.on{background:var(--m);color:#fff}
+.bd{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--k);color:var(--t);font-size:.8rem;line-height:20px;text-align:center}
+.item{display:flex;align-items:center;gap:12px}.item img{width:128px;height:128px;object-fit:cover;border-radius:10px;flex:none}
+.inf{flex:1;min-width:0}.qt{justify-content:flex-start;gap:12px;margin-top:8px;flex-wrap:wrap}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 </style>
@@ -55,14 +60,21 @@ async function pelanggan(){
     else if(n){nama=n;daftar()}
   };
 }
+let tabAktif='';
+function pilihTab(t){tabAktif=t;daftar();scrollTo(0,0)}
 function daftar(){
   const pilih=menu.filter(m=>qty[m.id]);
   const total=pilih.reduce((a,m)=>a+m.harga*qty[m.id],0);
-  let g0='';const adaG=menu.some(x=>x.grup);
-  app.innerHTML=[...menu].sort((a,b)=>(a.grup||'~').localeCompare(b.grup||'~')||a.id-b.id).map(m=>{
-   const gn=m.grup||'Lainnya',h=adaG&&gn!==g0?(g0=gn,`<h3>${esc(gn)}</h3>`):'';
-   return h+`<div class="box row"><div class="row" style="justify-content:flex-start;gap:10px">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`:''}<div><b>${esc(m.nama)}</b><br>${rp(m.harga)}</div></div>
-   <div class="row"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div>`}).join('')
+  const gn=m=>m.grup||'Lainnya';
+  const urut=[...menu].sort((a,b)=>(a.grup||'~').localeCompare(b.grup||'~')||a.id-b.id);
+  const tabs=[...new Set(urut.map(gn))];
+  if(!tabs.includes(tabAktif))tabAktif=tabs[0];
+  const tabHtml=tabs.length>1?`<div class="tabs">${tabs.map(t=>{
+    const n=pilih.filter(m=>gn(m)===t).reduce((a,m)=>a+qty[m.id],0);
+    return `<button class="tab${t===tabAktif?' on':''}" data-t="${esc(t)}" onclick="pilihTab(this.dataset.t)">${esc(t)}${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}</div>`:'';
+  app.innerHTML=tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>
+   `<div class="box item">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy">`:''}<div class="inf"><b>${esc(m.nama)}</b><div>${rp(m.harga)}</div>
+   <div class="row qt"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div></div>`).join('')
    +(pilih.length?`<div class="bar"><button onclick="kirim(this)">Kirim pesanan, ${rp(total)}</button></div>`:'');
 }
 function ubah(id,d){qty[id]=Math.min(50,Math.max(0,(qty[id]||0)+d));daftar()}
