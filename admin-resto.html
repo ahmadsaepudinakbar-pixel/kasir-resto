@@ -126,6 +126,14 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="mSimpan">Simpan menu</button> <button class="pill" id="mBatal" hidden>Batal</button><p id="mErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="menu"><h2>Daftar Menu</h2><div id="menus"></div></div>
+    <div class="card" data-s="biaya"><h2>Tambah Biaya Tambahan</h2>
+      <label>Nama biaya<input id="bNama" maxlength="40" placeholder="Mis. Pajak PB1, Biaya layanan"></label>
+      <label>Jenis<select id="bJenis"><option value="persen">Persen (%) dari subtotal</option><option value="tetap">Nominal tetap (Rp) per pesanan</option></select></label>
+      <label>Nilai<input id="bNilai" type="number" inputmode="numeric" min="1" placeholder="Mis. 10 (untuk 10%)"></label>
+      <button class="pill ok" id="bSimpan">Simpan biaya</button> <button class="pill" id="bBatal" hidden>Batal</button><p id="bErr" role="alert" style="margin-top:8px"></p>
+      <p class="mute">Biaya yang aktif otomatis ditambahkan ke total saat pelanggan checkout.</p>
+    </div>
+    <div class="card" data-s="biaya"><h2>Daftar Biaya Tambahan</h2><div id="biayas">Memuat…</div></div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
       <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
@@ -236,6 +244,50 @@ $('mSimpan').onclick=async()=>{
   $('mSimpan').disabled=false;
 };
 
+let BY=[],byId=null;
+const teksBiaya=b=>b.jenis==='persen'?b.nilai+'% dari subtotal':rp(b.nilai)+' per pesanan';
+async function daftarBiaya(){
+  const r=await db.from('biaya').select('*').order('id');
+  if(r.error){$('biayas').textContent='Gagal memuat: '+r.error.message+'. Sudah menjalankan biaya-tambahan.sql?';return}
+  BY=r.data;
+  $('biayas').innerHTML=BY.map(b=>`<div class="act"><div><b>${esc(b.nama)}</b><div class="mute">${teksBiaya(b)}${b.aktif?'':' (nonaktif)'}</div></div><button class="pill" style="margin-left:auto" data-bedit="${b.id}">Ubah</button><button class="pill" data-btog="${b.id}">${b.aktif?'Nonaktifkan':'Aktifkan'}</button><button class="pill" data-bdel="${b.id}">Hapus</button></div>`).join('')||'<p class="mute">Belum ada biaya tambahan.</p>';
+}
+function kosongBiaya(){
+  byId=null;$('bNama').value=$('bNilai').value='';$('bJenis').value='persen';$('bJenis').onchange();
+  $('bErr').textContent='';$('bBatal').hidden=true;$('bSimpan').textContent='Simpan biaya';
+  document.querySelector('[data-s="biaya"] h2').textContent='Tambah Biaya Tambahan';
+}
+$('bJenis').onchange=()=>$('bNilai').placeholder=$('bJenis').value==='persen'?'Mis. 10 (untuk 10%)':'Mis. 2000 (untuk Rp2.000)';
+$('bBatal').onclick=kosongBiaya;
+$('bSimpan').onclick=async()=>{
+  const nama=$('bNama').value.trim(),jenis=$('bJenis').value,nilai=+$('bNilai').value,info=t=>$('bErr').textContent=t;
+  if(!nama||!Number.isInteger(nilai)||nilai<1)return info('Isi nama dan nilai (bilangan bulat, minimal 1).');
+  if(jenis==='persen'&&nilai>100)return info('Persen maksimal 100.');
+  $('bSimpan').disabled=true;info('Menyimpan…');
+  const isi={nama,jenis,nilai};
+  const r=await(byId?db.from('biaya').update(isi).eq('id',byId):db.from('biaya').insert({...isi,aktif:true}));
+  $('bSimpan').disabled=false;
+  if(r.error)return info('Gagal: '+r.error.message);
+  kosongBiaya();info('Biaya tersimpan.');daftarBiaya();
+};
+$('biayas').onclick=async e=>{
+  const d=e.target.dataset,cari=id=>BY.find(x=>x.id==id);
+  if(d.bedit){
+    const b=cari(d.bedit);if(!b)return;
+    kosongBiaya();byId=b.id;$('bNama').value=b.nama;$('bJenis').value=b.jenis;$('bJenis').onchange();$('bNilai').value=b.nilai;
+    $('bBatal').hidden=false;$('bSimpan').textContent='Simpan perubahan';
+    document.querySelector('[data-s="biaya"] h2').textContent='Ubah Biaya Tambahan';scrollTo({top:0,behavior:'smooth'});
+  }else if(d.btog){
+    const b=cari(d.btog);if(!b)return;
+    const r=await db.from('biaya').update({aktif:!b.aktif}).eq('id',b.id);
+    if(r.error)return alert(r.error.message);daftarBiaya();
+  }else if(d.bdel){
+    const b=cari(d.bdel);if(!b||!confirm('Hapus biaya '+b.nama+'?'))return;
+    const r=await db.from('biaya').delete().eq('id',b.id);
+    if(r.error)return alert(r.error.message);daftarBiaya();
+  }
+};
+
 function buatQr(){
   const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
   const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':'?layar=pelayan');
@@ -279,15 +331,15 @@ $('sSimpan').onclick=async()=>{
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={staf:'Tambah Staf',menu:'Tambah Menu',qr:'Tambah QR'};
+const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Biaya Tambahan',qr:'Tambah QR'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
-  kosong();
+  kosong();kosongBiaya();
   $('dash').hidden=!!sub;$('set').hidden=!sub;$('sub').hidden=!sub;
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(!sub)dashboard();
+  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya')daftarBiaya();else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
