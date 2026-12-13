@@ -28,6 +28,7 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 .papan{display:grid;gap:14px;align-items:start}.kol{background:#fff;border:1px solid #eadbd5;border-radius:14px;overflow:hidden}.kol h2{margin:0;padding:12px 16px;color:#fff;font-size:1.3rem}.kol.tunggu h2{background:#8a6d00}.kol.proses h2{background:var(--m)}.kol.selesai h2{background:#1f8a3b}.kol .isi{padding:10px;display:grid;gap:10px;min-height:80px}.kartu{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:#fbf7f5;border-left:6px solid var(--k)}.kartu .no{font-size:2.2rem;font-weight:800;line-height:1}.kartu small{color:#6b5a53}.kol.selesai .kartu{background:#eaf7ee;border-left-color:#1f8a3b;animation:kedip 1.2s ease-in-out 3}.kosong{color:#9b8a83;text-align:center;padding:14px}@keyframes kedip{50%{background:#b9ecc7}}
 .rinci{margin:12px 0;padding:12px;border:1px solid #eadbd5;border-radius:10px;background:#fff}.rinci>b{display:block;margin-bottom:6px}.rinci .row{padding:4px 0;align-items:flex-start}.rinci .row span:first-child{min-width:0;overflow-wrap:anywhere}.rinci .row span:last-child{white-space:nowrap}.rinci .tot{border-top:1px solid #eadbd5;margin-top:6px;padding-top:8px;font-size:1.1rem}
 .aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.stat.ok{background:#e6f4ea;color:#14532d}
+.mt{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700;background:#e6f4ea;color:#14532d;vertical-align:middle}.mt.qr{background:#e0ecff;color:#1e3a8a}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 </style>
@@ -125,8 +126,12 @@ function tanyaBayar(b){
   if(layar==='pelayan')return kirim(b,'kasir');
   sheetBayar(hitung(),'Konfirmasi pembayaran',null,m=>kirim(b,m));
 }
+async function simpanMetode(){
+  if(!pes||!pes.id||layar==='pelayan')return;
+  await db.rpc('atur_metode',{p_id:+pes.id,p_meja:pes.meja,p_nama:pes.nama,p_metode:pes.metode});   // gagal = abaikan, tidak mengganggu pelanggan
+}
 function ubahMetode(){
-  sheetBayar(pes.H,'Ubah metode pembayaran',pes.metode,m=>{pes.metode=m;pes.pesan='Metode pembayaran diubah.';tampilTerkirim()});
+  sheetBayar(pes.H,'Ubah metode pembayaran',pes.metode,m=>{pes.metode=m;pes.pesan='Metode pembayaran diubah.';tampilTerkirim();simpanMetode()});
 }
 
 async function kirim(b,metode='kasir'){
@@ -137,6 +142,7 @@ async function kirim(b,metode='kasir'){
   pes={id:ambilId(r.data),meja,nama,dt,metode,H:hitung(),rincian:rincianKeranjang(),qty:{...qty},pesan:''};
   qty={};
   tampilTerkirim();
+  simpanMetode();
 }
 
 // Layar "Pesanan terkirim" (digambar ulang setelah ubah pesanan / ubah metode)
@@ -174,6 +180,7 @@ async function simpanUbah(b){
   pes={...pes,id:baru,H:hitung(),rincian:rincianKeranjang(),qty:{...qty},pesan:baru!==pes.id?'Pesanan berhasil diubah. Nomor pesanan Anda sekarang #'+baru+'.':'Pesanan berhasil diubah.'};
   qty={};editId=null;
   tampilTerkirim();
+  simpanMetode();
 }
 // Status pesanan untuk pelanggan: dicek tiap 5 detik
 let pollPes=null;
@@ -227,7 +234,7 @@ async function cetak(o,tipe){
   const judul=tipe==='struk'?'STRUK PEMBAYARAN':k?'PESANAN KASIR':layar.toUpperCase();
   const L=[tengah('RESTO KALENSARI',W),tengah(judul,W),g,
     ...bungkus('#'+o.id+'  '+lokasi(o),W),...bungkus('Nama: '+o.nama,W),
-    new Date(o.dibuat).toLocaleString('id-ID'),g];
+    new Date(o.dibuat).toLocaleString('id-ID'),...(k&&o.metode?['Bayar: '+(o.metode==='qr'?'QR':'Kasir')]:[]),g];
   isi(o).forEach(i=>L.push(...(k?baris(i.qty+' x '+i.nama,rp(i.qty*i.harga),W):bungkus(i.qty+' x '+i.nama,W))));
   L.push(g);
   if(k&&o.biaya?.length)L.push(...baris('Subtotal',rp(o.items.reduce((a,i)=>a+i.qty*i.harga,0)),W),...o.biaya.flatMap(b=>baris(b.nama,rp(b.jumlah),W)));
@@ -310,7 +317,7 @@ async function muat(){
     const sl=q2.error?[]:q2.data.filter(adaSiap);
     if(sl.length)siapHtml='<h3>Siap diambil ('+sl.length+')</h3>'+sl.map(o=>`<div class="box row"><span><b>#${o.id}</b> ${esc(lokasi(o))}, ${esc(o.nama)}</span><button onclick="ambil(${o.id})">Sudah diambil</button></div>`).join('');
   }
-  app.innerHTML=(data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})
+  app.innerHTML=(data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})${layar==='kasir'&&o.metode?` <span class="mt${o.metode==='qr'?' qr':''}">${o.metode==='qr'?'Bayar QR':'Bayar di kasir'}</span>`:''}
    ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
    ${layar==='kasir'?`${(o.biaya||[]).map(b=>`<div class="row"><span>${esc(b.nama)}</span>${rp(b.jumlah)}</div>`).join('')}<h3>Total ${rp(o.total)}</h3><button onclick="bayar(${o.id})">Terima pembayaran</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
    :`<p><button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>')+siapHtml;
