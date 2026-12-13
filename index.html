@@ -25,6 +25,9 @@ button.q{background:#f1e6e2;color:var(--t);min-width:42px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}.sheet{background:#fff;width:100%;max-width:720px;border-radius:16px 16px 0 0;padding:18px 18px 22px}.sheet h2{margin:0 0 4px}.sheet button{width:100%;margin-top:10px;padding:14px}.sheet .pil{text-align:left;background:#fff;color:var(--t);border:2px solid var(--m)}.sheet .pil small{display:block;font-weight:400;color:#6b5a53}.qris{display:block;max-width:260px;width:100%;margin:10px auto;border-radius:8px}
 .nomor{text-align:center;margin:14px 0;padding:14px;border:2px dashed var(--m);border-radius:12px;background:#fff8e1}.nomor small{display:block;color:#6b5a53}.nomor .no{font-size:2.4rem;font-weight:800;color:var(--m);line-height:1.2}.nomor .kode{display:inline-block;margin-top:10px;padding:10px;background:#fff;border-radius:8px}
 .stat{margin:12px 0;padding:12px;border-radius:10px;background:#f1e6e2;text-align:center;font-weight:700}.stat.siap{background:#1f8a3b;color:#fff;font-size:1.2rem}
+.papan{display:grid;gap:14px;align-items:start}.kol{background:#fff;border:1px solid #eadbd5;border-radius:14px;overflow:hidden}.kol h2{margin:0;padding:12px 16px;color:#fff;font-size:1.3rem}.kol.tunggu h2{background:#8a6d00}.kol.proses h2{background:var(--m)}.kol.selesai h2{background:#1f8a3b}.kol .isi{padding:10px;display:grid;gap:10px;min-height:80px}.kartu{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:#fbf7f5;border-left:6px solid var(--k)}.kartu .no{font-size:2.2rem;font-weight:800;line-height:1}.kartu small{color:#6b5a53}.kol.selesai .kartu{background:#eaf7ee;border-left-color:#1f8a3b;animation:kedip 1.2s ease-in-out 3}.kosong{color:#9b8a83;text-align:center;padding:14px}@keyframes kedip{50%{background:#b9ecc7}}
+.rinci{margin:12px 0;padding:12px;border:1px solid #eadbd5;border-radius:10px;background:#fff}.rinci>b{display:block;margin-bottom:6px}.rinci .row{padding:4px 0;align-items:flex-start}.rinci .row span:first-child{min-width:0;overflow-wrap:anywhere}.rinci .row span:last-child{white-space:nowrap}.rinci .tot{border-top:1px solid #eadbd5;margin-top:6px;padding-top:8px;font-size:1.1rem}
+.aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.stat.ok{background:#e6f4ea;color:#14532d}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 </style>
@@ -44,6 +47,7 @@ const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.searc
 let dt=p.get('mode')==='dt', meja=dt?'DT':p.get('meja');
 const layar=p.get('layar'), app=document.getElementById('app');
 const lokasi=o=>o.meja==='DT'?'DRIVE THRU':'Meja '+o.meja;
+const adaSiap=o=>{const k=[...new Set((o.items||[]).map(i=>i.kategori))];return k.length>0&&k.every(x=>o[x+'_selesai'])};
 // Peran staf: [nama tampil, email akun di Supabase]. Buat 5 akun ini di Authentication > Users.
 const ROLES={admin:['Admin','admin@resto.asep'],kasir:['Kasir','kasir@resto.asep'],makanan:['Dapur Makanan','makanan@resto.asep'],minuman:['Dapur Minuman','minuman@resto.asep'],pelayan:['Pelayan','pelayan@resto.asep']};
 document.body.classList.toggle('dt',dt&&!layar);
@@ -86,47 +90,90 @@ function daftar(){
   const tabHtml=tabs.length>1?`<div class="tabs">${tabs.map(t=>{
     const n=pilih.filter(m=>gn(m)===t).reduce((a,m)=>a+qty[m.id],0);
     return `<button class="tab${t===tabAktif?' on':''}" data-t="${esc(t)}" onclick="pilihTab(this.dataset.t)">${esc(t)}${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}</div>`:'';
-  app.innerHTML=tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>
+  const editHtml=editId?`<div class="box dtbox"><b>Mengubah pesanan #${esc(editId)}</b><div>Ubah jumlah menu, lalu tekan Simpan perubahan.</div><p style="margin:8px 0 0"><button class="q" onclick="batalUbah()">Batal ubah</button></p></div>`:'';
+  app.innerHTML=editHtml+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>
    `<div class="box item">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy">`:''}<div class="inf"><b>${esc(m.nama)}</b><div>${rp(m.harga)}</div>
    <div class="row qt"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div></div>`).join('')
-   +(pilih.length?`<div class="bar"><button onclick="tanyaBayar(this)">Kirim pesanan, ${rp(total)}</button></div>`:'');
+   +(pilih.length?`<div class="bar"><button onclick="${editId?'simpanUbah(this)':'tanyaBayar(this)'}">${editId?'Simpan perubahan':'Kirim pesanan'}, ${rp(total)}</button></div>`:'');
 }
 function ubah(id,d){qty[id]=Math.min(50,Math.max(0,(qty[id]||0)+d));daftar()}
-function tanyaBayar(b){
-  if(layar==='pelayan')return kirim(b,'kasir');
-  const H=hitung();
+function ambilId(d){
+  if(Array.isArray(d))d=d[0];
+  if(d&&typeof d==='object')d=d.id??d.buat_pesanan??d.ubah_pesanan??Object.values(d)[0];
+  return (d!==null&&d!==undefined&&d!=='')?String(d):'';
+}
+const rincianKeranjang=()=>menu.filter(m=>qty[m.id]).map(m=>({nama:m.nama,qty:qty[m.id],sub:m.harga*qty[m.id]}));
+let pes=null, editId=null;   // pesanan yang baru dikirim; id pesanan yang sedang diubah
+
+// Lembar pilihan metode pembayaran (dipakai saat kirim & saat ubah metode)
+function sheetBayar(H,judul,aktif,pilih){
+  const tanda=m=>aktif===m?' <span style="color:var(--m)">(dipilih)</span>':'';
   const ov=document.createElement('div');ov.className='ov';
-  ov.innerHTML=`<div class="sheet"><h2>Konfirmasi pembayaran</h2>${H.rin.length?`<div class="row"><span>Subtotal</span><span>${rp(H.sub)}</span></div>${H.rin.map(r=>`<div class="row"><span>${esc(r.nama)}</span><span>${rp(r.jumlah)}</span></div>`).join('')}`:''}
+  ov.innerHTML=`<div class="sheet"><h2>${judul}</h2>${H.rin.length?`<div class="row"><span>Subtotal</span><span>${rp(H.sub)}</span></div>${H.rin.map(r=>`<div class="row"><span>${esc(r.nama)}</span><span>${rp(r.jumlah)}</span></div>`).join('')}`:''}
    <div class="row" style="margin-bottom:8px"><b>Total</b><b>${rp(H.total)}</b></div><p style="margin:0 0 6px">Pilih cara pembayaran:</p>
-   <button class="pil" data-m="kasir"><b>Bayar di kasir</b><small>${pg.bayar==='dulu'?'Pesanan diproses setelah Anda membayar di kasir':'Pesanan langsung diproses, bayar di kasir setelahnya'}</small></button>
-   ${pg.qris?`<button class="pil" data-m="qr"><b>Bayar dengan QR</b><small>${pg.bayar==='dulu'?'Scan QR, tunjukkan bukti bayar ke kasir, lalu pesanan diproses':'Scan QR setelah pesanan terkirim'}</small></button>`:''}
+   <button class="pil" data-m="kasir"><b>Bayar di kasir${tanda('kasir')}</b><small>${pg.bayar==='dulu'?'Pesanan diproses setelah Anda membayar di kasir':'Pesanan langsung diproses, bayar di kasir setelahnya'}</small></button>
+   ${pg.qris?`<button class="pil" data-m="qr"><b>Bayar dengan QR${tanda('qr')}</b><small>${pg.bayar==='dulu'?'Scan QR, tunjukkan bukti bayar ke kasir, lalu pesanan diproses':'Scan QR setelah pesanan terkirim'}</small></button>`:''}
    <button class="q" data-m="batal">Batal</button></div>`;
   ov.onclick=e=>{
     const m=e.target.closest('[data-m]')?.dataset.m;
     if(e.target===ov||m==='batal')return ov.remove();
-    if(m){ov.remove();kirim(b,m)}
+    if(m){ov.remove();pilih(m)}
   };
   document.body.append(ov);
 }
+function tanyaBayar(b){
+  if(layar==='pelayan')return kirim(b,'kasir');
+  sheetBayar(hitung(),'Konfirmasi pembayaran',null,m=>kirim(b,m));
+}
+function ubahMetode(){
+  sheetBayar(pes.H,'Ubah metode pembayaran',pes.metode,m=>{pes.metode=m;pes.pesan='Metode pembayaran diubah.';tampilTerkirim()});
+}
+
 async function kirim(b,metode='kasir'){
   b.disabled=true;
-  const total=hitung().total;
   const items=Object.entries(qty).filter(([,q])=>q).map(([id,q])=>({id:+id,qty:q}));
   const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
   if(r.error){b.disabled=false;return alert('Gagal mengirim: '+r.error.message)}
-  let noPes=r.data;
-  if(Array.isArray(noPes))noPes=noPes[0];
-  if(noPes&&typeof noPes==='object')noPes=noPes.id??noPes.buat_pesanan??Object.values(noPes)[0];
-  noPes=(noPes!==null&&noPes!==undefined&&noPes!=='')?String(noPes):'';
+  pes={id:ambilId(r.data),meja,nama,dt,metode,H:hitung(),rincian:rincianKeranjang(),qty:{...qty},pesan:''};
   qty={};
-  const dulu=pg.bayar==='dulu';
-  const ket=layar==='pelayan'?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
+  tampilTerkirim();
+}
+
+// Layar "Pesanan terkirim" (digambar ulang setelah ubah pesanan / ubah metode)
+function tampilTerkirim(){
+  const {id:noPes,H,rincian,metode}=pes, dulu=pg.bayar==='dulu', pel=layar==='pelayan';
+  const ket=pel?(dulu?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.')
     :metode==='qr'?(dulu?'Scan QR di bawah untuk membayar, lalu tunjukkan bukti pembayaran ke kasir. Pesanan diproses setelah pembayaran diterima.':'Scan QR di bawah untuk membayar, lalu tunjukkan layar ini ke kasir.')
-    :dt?(dulu?'Silakan maju ke loket pembayaran. Pesanan diproses setelah pembayaran diterima.':'Silakan maju ke loket pembayaran dan ambil pesanan.')
+    :pes.dt?(dulu?'Silakan maju ke loket pembayaran. Pesanan diproses setelah pembayaran diterima.':'Silakan maju ke loket pembayaran dan ambil pesanan.')
     :(dulu?'Silakan bayar di kasir. Pesanan diproses setelah pembayaran diterima.':'Silakan bayar di kasir.');
-  const qr=metode==='qr'?`<p><b>Total ${rp(total)}</b></p>${pg.qris?`<img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran">`:'<p><i>QR pembayaran belum tersedia. Silakan bayar di kasir.</i></p>'}`:'';
-  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2>${noPes?`<div class="nomor"><small>Nomor pesanan Anda</small><div class="no">#${esc(noPes)}</div>${metode==='qr'?'':'<div class="kode" id="qrPesanan"></div><small>Tunjukkan kode ini ke kasir</small>'}</div><div class="stat" id="stPes">Memeriksa status pesanan…</div>`:''}<p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${ket}</p>${qr}${layar==='pelayan'?'<button onclick="pelayan()">Pesanan baru</button> ':''}<button class="q" onclick="daftar()">Tambah pesanan</button></div>`;
-  if(noPes){const el=document.getElementById('qrPesanan');if(el)new QRCode(el,{text:'PESANAN-'+noPes,width:180,height:180});if(layar==='pelayan')document.getElementById('stPes')?.remove();else pantau(+noPes)}
+  const qr=metode==='qr'?`<p><b>Total ${rp(H.total)}</b></p>${pg.qris?`<img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran">`:'<p><i>QR pembayaran belum tersedia. Silakan bayar di kasir.</i></p>'}`:'';
+  const aksi=pel?'<button onclick="pelayan()">Pesanan baru</button> <button class="q" onclick="daftar()">Tambah pesanan</button>'
+    :`<div class="aksi"><button class="q" id="btnUbah" onclick="mulaiUbah()"${dulu?'':' hidden'}>Ubah pesanan</button>${pg.qris?'<button class="q" id="btnMetode" onclick="ubahMetode()">Ubah metode pembayaran</button>':''}<button class="q" onclick="editId=null;daftar()">Tambah pesanan</button></div>`;
+  app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2>${pes.pesan?`<div class="stat ok">${esc(pes.pesan)}</div>`:''}${noPes?`<div class="nomor"><small>Nomor pesanan Anda</small><div class="no">#${esc(noPes)}</div>${metode==='qr'?'':'<div class="kode" id="qrPesanan"></div><small>Tunjukkan kode ini ke kasir</small>'}</div><div class="stat" id="stPes">Memeriksa status pesanan…</div>`:''}<div class="rinci"><b>Rincian pesanan</b>${rincian.map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span><span>${rp(i.sub)}</span></div>`).join('')}${H.rin.length?`<div class="row"><span>Subtotal</span><span>${rp(H.sub)}</span></div>${H.rin.map(x=>`<div class="row"><span>${esc(x.nama)}</span><span>${rp(x.jumlah)}</span></div>`).join('')}`:''}<div class="row tot"><b>Total</b><b>${rp(H.total)}</b></div></div><p>${pes.dt?'Drive Thru':'Meja '+esc(pes.meja)}, ${esc(pes.nama)}. ${ket}</p>${qr}${aksi}</div>`;
+  if(noPes){const el=document.getElementById('qrPesanan');if(el)new QRCode(el,{text:'PESANAN-'+noPes,width:180,height:180});if(pel)document.getElementById('stPes')?.remove();else pantau(+noPes)}
+}
+
+// ---------- Ubah pesanan (selama belum diproses) ----------
+function mulaiUbah(){
+  clearInterval(pollPes);
+  editId=pes.id;qty={...pes.qty};
+  daftar();scrollTo(0,0);
+}
+function batalUbah(){editId=null;qty={};tampilTerkirim()}
+async function simpanUbah(b){
+  const items=Object.entries(qty).filter(([,q])=>q).map(([id,q])=>({id:+id,qty:q}));
+  if(!items.length)return;
+  b.disabled=true;
+  const r=await db.rpc('ubah_pesanan',{p_id:+editId,p_meja:pes.meja,p_nama:pes.nama,p_items:items});
+  if(r.error){
+    alert('Gagal mengubah pesanan: '+r.error.message);
+    if(/diproses|tidak ditemukan|tidak cocok/i.test(r.error.message)){editId=null;qty={};return tampilTerkirim()}
+    b.disabled=false;return;
+  }
+  const baru=ambilId(r.data)||pes.id;
+  pes={...pes,id:baru,H:hitung(),rincian:rincianKeranjang(),qty:{...qty},pesan:baru!==pes.id?'Pesanan berhasil diubah. Nomor pesanan Anda sekarang #'+baru+'.':'Pesanan berhasil diubah.'};
+  qty={};editId=null;
+  tampilTerkirim();
 }
 // Status pesanan untuk pelanggan: dicek tiap 5 detik
 let pollPes=null;
@@ -136,9 +183,13 @@ function pantau(id){
   const cekStatus=async()=>{
     const e=document.getElementById('stPes');
     if(!e){clearInterval(pollPes);return}
+    await muatPg();
     const r=await db.from('pesanan').select('items,lunas,makanan_selesai,minuman_selesai').eq('id',id).maybeSingle();
     if(r.error||!r.data){e.style.display='none';clearInterval(pollPes);return}
     const o=r.data,kat=[...new Set((o.items||[]).map(i=>i.kategori))];
+    const bu=document.getElementById('btnUbah'),bm=document.getElementById('btnMetode');
+    if(bu)bu.hidden=!(pg.bayar==='dulu'&&!o.lunas);
+    if(bm)bm.hidden=!!o.lunas;
     const siap=kat.length>0&&kat.every(k=>o[k+'_selesai']);
     if(siap){
       e.className='stat siap';
@@ -252,10 +303,17 @@ async function muat(){
   const r=await q.order('id');
   if(r.error)return;
   data=r.data;
-  app.innerHTML=data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})
+  let siapHtml='';
+  if(layar==='kasir'){
+    const a=new Date();a.setHours(0,0,0,0);
+    const q2=await db.from('pesanan').select('id,meja,nama,items,makanan_selesai,minuman_selesai').eq('diambil',false).gte('dibuat',a.toISOString()).order('id');
+    const sl=q2.error?[]:q2.data.filter(adaSiap);
+    if(sl.length)siapHtml='<h3>Siap diambil ('+sl.length+')</h3>'+sl.map(o=>`<div class="box row"><span><b>#${o.id}</b> ${esc(lokasi(o))}, ${esc(o.nama)}</span><button onclick="ambil(${o.id})">Sudah diambil</button></div>`).join('');
+  }
+  app.innerHTML=(data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})
    ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
    ${layar==='kasir'?`${(o.biaya||[]).map(b=>`<div class="row"><span>${esc(b.nama)}</span>${rp(b.jumlah)}</div>`).join('')}<h3>Total ${rp(o.total)}</h3><button onclick="bayar(${o.id})">Terima pembayaran</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
-   :`<p><button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>';
+   :`<p><button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>')+siapHtml;
   // Semua layar (kasir, makanan, minuman) mencetak tiket baru otomatis
   {
     const kunci='cetak_'+layar, sudah=JSON.parse(localStorage.getItem(kunci)||'[]');
@@ -268,6 +326,7 @@ async function muat(){
     sibuk=false;
   }
 }
+async function ambil(id){cek(await db.from('pesanan').update({diambil:true}).eq('id',id));muat()}
 async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
 async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));cetak(o,'struk');muat()}
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
@@ -296,6 +355,35 @@ async function pelayan(){
     else{const m=mj.value.trim();if(!m||!n)return;dt=false;meja=m.padStart(2,'0');nama=n}
     daftar();
   };
+}
+
+// ---------- Layar status pesanan (untuk TV/monitor) ----------
+function tampil(){
+  judul.textContent='Status Pesanan';
+  judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">Layar penuh</button>');
+  app.style.maxWidth='1400px';
+  const st=o=>{
+    const kat=[...new Set((o.items||[]).map(i=>i.kategori))];
+    if(kat.length&&kat.every(k=>o[k+'_selesai']))return 'selesai';
+    if(pg.bayar==='dulu'&&!o.lunas)return 'tunggu';
+    return 'proses';
+  };
+  const kartu=o=>`<div class="kartu"><div class="no">#${o.id}</div><div><b>${esc(lokasi(o))}</b><br><small>${esc(o.nama)}</small></div></div>`;
+  const kol=(k,judulK,list)=>`<div class="kol ${k}"><h2>${judulK} (${list.length})</h2><div class="isi">${list.map(kartu).join('')||'<div class="kosong">Kosong</div>'}</div></div>`;
+  const segarkan=async()=>{
+    await muatPg();
+    const a=new Date();a.setHours(0,0,0,0);
+    const cari=k=>db.from('pesanan').select(k).gte('dibuat',a.toISOString()).order('id',{ascending:false}).limit(80);
+    let r=await cari('id,meja,nama,items,lunas,makanan_selesai,minuman_selesai,diambil');
+    if(r.error)r=await cari('id,meja,nama,items,lunas,makanan_selesai,minuman_selesai');
+    if(r.error){app.innerHTML='<div class="box"><b>Layar ini belum bisa membaca pesanan.</b><p>Masuk staf dulu lewat <a href="?layar=staf">?layar=staf</a>, lalu buka kembali layar ini.</p></div>';return}
+    const g={tunggu:[],proses:[],selesai:[]};
+    r.data.filter(o=>!o.diambil).forEach(o=>g[st(o)].push(o));
+    g.tunggu.reverse();g.proses.reverse();g.selesai=g.selesai.slice(0,10);
+    const dulu=pg.bayar==='dulu';
+    app.innerHTML=`<div class="papan" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${dulu?kol('tunggu','Menunggu pembayaran',g.tunggu):''}${kol('proses','Sedang diproses',g.proses)}${kol('selesai','Siap diambil',g.selesai)}</div>`;
+  };
+  segarkan();setInterval(segarkan,4000);
 }
 
 // ---------- Masuk staf: pilih peran + sandi ----------
@@ -362,7 +450,7 @@ async function tabMenu(el){
 }
 function tabQR(el){
   const b=location.origin+location.pathname;
-  el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Masuk staf (QR di bawah)','?layar=staf'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div class="box" id="qrstaf"><h3>QR Masuk Staf</h3><small>Tempel di area staf saja. Tetap butuh sandi.</small></div><div id="qrbox"></div>`;
+  el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Masuk staf (QR di bawah)','?layar=staf'],['Layar status pesanan (TV)','?layar=display'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div class="box" id="qrstaf"><h3>QR Masuk Staf</h3><small>Tempel di area staf saja. Tetap butuh sandi.</small></div><div id="qrbox"></div>`;
   new QRCode(qrstaf,{text:b+'?layar=staf',width:200,height:200});
   qr(qrbox);
 }
@@ -380,6 +468,7 @@ function qr(t=app){
 }
 
 if(layar==='qr')qr();
+else if(layar==='display')tampil();
 else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
 else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent='Layar '+layar;staf()}
 else if(meja)pelanggan();
