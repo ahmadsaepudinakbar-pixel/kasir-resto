@@ -342,7 +342,7 @@ async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from(
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
   const u=session?.user;
-  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama)judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
+  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
   peran(layar);
 }
 
@@ -494,7 +494,7 @@ if(layar==='admin')location.replace(new URL('admin-resto.html',location.href).hr
 else if(layar==='qr')qr();
 else if(layar==='display')tampil();
 else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
-else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent='Layar '+layar;staf()}
+else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent=layar==='pelayan'?'Menu':'Layar '+layar;staf()}
 else if(meja)pelanggan();
 else app.innerHTML='<p>Silakan scan QR di meja Anda.</p>';
 </script>
