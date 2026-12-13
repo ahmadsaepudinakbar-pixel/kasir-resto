@@ -56,8 +56,11 @@ async function pelanggan(){
 function daftar(){
   const pilih=menu.filter(m=>qty[m.id]);
   const total=pilih.reduce((a,m)=>a+m.harga*qty[m.id],0);
-  app.innerHTML=menu.map(m=>`<div class="box row"><div><b>${esc(m.nama)}</b><br>${rp(m.harga)}</div>
-   <div class="row"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div>`).join('')
+  let g0='';const adaG=menu.some(x=>x.grup);
+  app.innerHTML=[...menu].sort((a,b)=>(a.grup||'~').localeCompare(b.grup||'~')||a.id-b.id).map(m=>{
+   const gn=m.grup||'Lainnya',h=adaG&&gn!==g0?(g0=gn,`<h3>${esc(gn)}</h3>`):'';
+   return h+`<div class="box row"><div class="row" style="justify-content:flex-start;gap:10px">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`:''}<div><b>${esc(m.nama)}</b><br>${rp(m.harga)}</div></div>
+   <div class="row"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${qty[m.id]||0}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div></div>`}).join('')
    +(pilih.length?`<div class="bar"><button onclick="kirim(this)">Kirim pesanan, ${rp(total)}</button></div>`:'');
 }
 function ubah(id,d){qty[id]=Math.min(50,Math.max(0,(qty[id]||0)+d));daftar()}
@@ -188,7 +191,7 @@ async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesa
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
-  if(session){if(layar==='pelayan')return pelayan();panelPrinter();muat();setInterval(muat,4000);return}
+  if(session){if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();muat();setInterval(muat,4000);return}
   app.innerHTML=`<div class="box"><input id="em" type="email" placeholder="Email staf"><input id="pw" type="password" placeholder="Kata sandi"><button id="masuk">Masuk</button></div>`;
   masuk.onclick=async()=>{cek(await db.auth.signInWithPassword({email:em.value,password:pw.value}));staf()};
 }
@@ -212,15 +215,71 @@ async function pelayan(){
   };
 }
 
+// ---------- Admin ----------
+let tab='menu', MN=[];
+async function admin(){
+  const t=(k,n)=>`<button class="${tab===k?'':'q'}" onclick="tab='${k}';admin()">${n}</button>`;
+  app.innerHTML=`<p class="row" style="justify-content:flex-start">${t('menu','Menu')}${t('qr','QR & alamat')}${t('lap','Hari ini')}</p><div id="isi"></div>`;
+  if(tab==='menu')tabMenu(isi);else if(tab==='qr')tabQR(isi);else tabLap(isi);
+}
+async function kecil(f){
+  const im=await createImageBitmap(f),r=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.8));
+}
+async function foto(id,f){
+  if(!f)return;
+  const path=id+'-'+Date.now()+'.jpg',r=await db.storage.from('menu').upload(path,await kecil(f),{contentType:'image/jpeg'});
+  if(r.error)return alert('Gagal unggah foto: '+r.error.message);
+  cek(await db.from('menu').update({foto:db.storage.from('menu').getPublicUrl(path).data.publicUrl}).eq('id',id));admin();
+}
+async function edit(id){
+  const x=MN.find(y=>y.id===id);
+  const n=prompt('Nama menu',x.nama);if(n===null)return;
+  const h=prompt('Harga (Rp)',x.harga);if(h===null)return;
+  const g=prompt('Kategori tampil (mis. Nasi, Ayam, Es)',x.grup||'');if(g===null)return;
+  const k=prompt('Dicetak di layar (makanan / minuman)',x.kategori);if(k===null)return;
+  if(!n.trim()||!(+h>0)||!['makanan','minuman'].includes(k.trim()))return alert('Data tidak valid');
+  cek(await db.from('menu').update({nama:n.trim(),harga:+h,grup:g.trim()||null,kategori:k.trim()}).eq('id',id));admin();
+}
+async function aktif(id,v){cek(await db.from('menu').update({aktif:v}).eq('id',id));admin()}
+async function hapus(id){if(confirm('Hapus menu ini? (Kalau pernah dipesan, lebih aman pakai Tandai habis)')){cek(await db.from('menu').delete().eq('id',id));admin()}}
+async function tabMenu(el){
+  MN=cek(await db.from('menu').select('*').order('kategori').order('id'));
+  const gs=[...new Set(MN.map(x=>x.grup).filter(Boolean))];
+  el.innerHTML=`<div class="box"><b>Tambah menu</b><br><br><input id="an" placeholder="Nama menu" maxlength="60"><input id="ah" type="number" inputmode="numeric" placeholder="Harga (Rp)">
+   <input id="ag" placeholder="Kategori tampil (mis. Nasi, Ayam, Es)" maxlength="30" list="gl"><datalist id="gl">${gs.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+   <select id="ak" style="width:100%;margin-bottom:10px"><option value="makanan">Dicetak di layar makanan</option><option value="minuman">Dicetak di layar minuman</option></select>
+   <button id="at">Tambah</button> <small>Foto ditambah setelah menu tersimpan.</small></div>`+
+  MN.map(x=>`<div class="box" style="${x.aktif?'':'opacity:.55'}"><div class="row" style="justify-content:flex-start;gap:10px">${x.foto?`<img src="${esc(x.foto)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`:'<div style="width:64px;height:64px;border-radius:8px;background:#f1e6e2;display:grid;place-items:center">📷</div>'}<div><b>${esc(x.nama)}</b><br>${rp(x.harga)}<br><small>${esc(x.grup||'-')} · layar ${esc(x.kategori)}${x.aktif?'':' · HABIS'}</small></div></div>
+   <p><button onclick="edit(${x.id})">Edit</button> <button class="q" onclick="this.nextElementSibling.click()">Foto</button><input type="file" accept="image/*" hidden onchange="foto(${x.id},this.files[0])"> <button class="q" onclick="aktif(${x.id},${!x.aktif})">${x.aktif?'Tandai habis':'Aktifkan'}</button> <button class="q" onclick="hapus(${x.id})">Hapus</button></p></div>`).join('');
+  at.onclick=async()=>{
+    const n=an.value.trim(),h=+ah.value;
+    if(!n||!(h>0))return alert('Isi nama dan harga');
+    cek(await db.from('menu').insert({nama:n,harga:h,kategori:ak.value,grup:ag.value.trim()||null,aktif:true}));admin();
+  };
+}
+function tabQR(el){
+  const b=location.origin+location.pathname;
+  el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div id="qrbox"></div>`;
+  qr(qrbox);
+}
+async function tabLap(el){
+  const a=new Date();a.setHours(0,0,0,0);
+  const r=cek(await db.from('pesanan').select('total,lunas').gte('dibuat',a.toISOString())),l=r.filter(x=>x.lunas);
+  el.innerHTML=`<div class="box"><h3>Hari ini</h3><p>Pesanan lunas: <b>${l.length}</b></p><p>Omzet: <b>${rp(l.reduce((t,x)=>t+x.total,0))}</b></p><p>Belum bayar: <b>${r.length-l.length}</b></p></div>`;
+}
+
 // ---------- Cetak QR meja ----------
-function qr(){
-  app.innerHTML='<input id="n" type="number" value="10" min="1" max="100"><div id="g"></div><p>Tekan lama gambar QR untuk menyimpan.</p>';
+function qr(t=app){
+  t.innerHTML='<input id="n" type="number" value="10" min="1" max="100"><div id="g"></div><p>Tekan lama gambar QR untuk menyimpan.</p>';
   const buat=()=>{g.innerHTML='';{const d=document.createElement('div');d.className='box dtbox';d.innerHTML='<h3>DRIVE THRU</h3>';g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?mode=dt',width:200,height:200})}for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?meja='+no,width:200,height:200})}};
   n.onchange=buat;buat();
 }
 
 if(layar==='qr')qr();
-else if(['kasir','makanan','minuman','pelayan'].includes(layar)){judul.textContent='Layar '+layar;staf()}
+else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent='Layar '+layar;staf()}
 else if(meja)pelanggan();
 else app.innerHTML='<p>Silakan scan QR di meja Anda.</p>';
 </script>
