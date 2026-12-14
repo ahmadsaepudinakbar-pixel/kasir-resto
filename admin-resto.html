@@ -114,10 +114,11 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="dua" data-s="tampilan"><div class="card"><h2>Nama, Logo, dan Tema</h2>
       <label>Nama resto<input id="tNama" maxlength="40" placeholder="Resto Kalensari"></label>
       <label>Logo (PNG transparan)<input id="tLogo" type="file" accept="image/*"></label>
+      <label>Gambar background (halaman pelanggan dan masuk staf)<input id="tLatar" type="file" accept="image/*"></label>
       <label>Alamat (tercetak di struk)<input id="tAlamat" maxlength="100"></label>
       <label>Nomor HP (tercetak di struk)<input id="tHp" maxlength="20" inputmode="tel"></label>
       <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option></select></label>
-      <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
+      <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button> <button class="pill" id="tHapusLatar">Pakai background asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
     </div>
     <div class="card pv"><h2>Pratinjau</h2>
       <div class="pvHp"><div id="pvHead"></div><div class="pvIsi"><img id="pvLogo" alt="Logo" hidden><b id="pvNama"></b><div id="pvTombol">Pesan Sekarang</div></div></div>
@@ -463,16 +464,20 @@ $('nav').onclick=e=>{
   if(a.dataset.m==='Pengaturan')return buka('tampilan');
   buka(a.dataset.sub);$('side').classList.remove('open');
 };
-let logoKini='',logoPilih='';
+let logoKini='',logoPilih='',latarKini='',latarPilih='';
 function pratinjau(){
   const W={'':['#9d0f1b','#f5b800'],merah:['#b91c1c','#f5b800'],hijau:['#15803d','#84cc16'],biru:['#1d4ed8','#38bdf8'],ungu:['#7e22ce','#f0abfc'],hitam:['#27272a','#d4a94a']};
   const [m,k]=W[$('tTema').value]||W[''],nama=$('tNama').value.trim()||'Resto Kalensari',logo=logoPilih||logoKini;
   $('pvHead').textContent='Kasir '+nama;$('pvHead').style.background=$('pvTombol').style.background=m;$('pvHead').style.borderColor=k;
   $('pvLogo').hidden=!logo;if(logo)$('pvLogo').src=logo;
   $('pvNama').textContent=nama;
+  const latar=latarPilih||latarKini,isi=document.querySelector('.pvIsi');
+  isi.style.background=latar?`url(${JSON.stringify(latar)}) center/cover`:'';
+  $('pvNama').style.cssText=latar?'background:#fff;border-radius:8px;padding:2px 10px':'';
   $('pvStruk').textContent=[nama.toUpperCase(),$('tAlamat').value.trim(),$('tHp').value.trim()&&'HP: '+$('tHp').value.trim(),'--------------------------','1 x Nasi Goreng   Rp25.000','TOTAL             Rp25.000'].filter(Boolean).join('\n');
 }
 ['tNama','tAlamat','tHp','tTema'].forEach(i=>$(i).oninput=pratinjau);
+$('tLatar').onchange=()=>{const f=$('tLatar').files[0];if(latarPilih)URL.revokeObjectURL(latarPilih);latarPilih=f?URL.createObjectURL(f):'';pratinjau()};
 $('tLogo').onchange=()=>{const f=$('tLogo').files[0];if(logoPilih)URL.revokeObjectURL(logoPilih);logoPilih=f?URL.createObjectURL(f):'';pratinjau()};
 async function muatTampilan(){
   $('tSimpan').disabled=true;$('tInfo').textContent='';
@@ -480,9 +485,9 @@ async function muatTampilan(){
   if(r.error){$('tInfo').textContent='Gagal memuat: '+r.error.message;return}
   const t=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
   $('tNama').value=t.nama||'';$('tAlamat').value=t.alamat||'';$('tHp').value=t.hp||'';$('tTema').value=t.tema||'';
-  $('tLogo').value='';logoPilih='';logoKini=t.logo||'';$('tSimpan').disabled=false;pratinjau();
+  $('tLogo').value=$('tLatar').value='';logoPilih=latarPilih='';logoKini=t.logo||'';latarKini=t.latar||'';$('tSimpan').disabled=false;pratinjau();
 }
-async function simpanTampilan(logoBaru){
+async function simpanTampilan(logoBaru,latarBaru){
   const info=t=>$('tInfo').textContent=t;
   $('tSimpan').disabled=true;info('Menyimpan…');
   try{
@@ -495,10 +500,19 @@ async function simpanTampilan(logoBaru){
       if(u.error)throw u.error;
       logo=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
     }
-    const t={nama:$('tNama').value.trim(),alamat:$('tAlamat').value.trim(),hp:$('tHp').value.trim(),tema:$('tTema').value,logo};
+    let latar=latarBaru??latarKini;
+    const g=$('tLatar').files[0];
+    if(g&&latarBaru===undefined){
+      const im=await createImageBitmap(g),s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const path='latar-'+Date.now()+'.jpg',u=await db.storage.from('menu').upload(path,await new Promise(ok=>c.toBlob(ok,'image/jpeg',.75)),{contentType:'image/jpeg'});
+      if(u.error)throw u.error;
+      latar=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
+    }
+    const t={latar,nama:$('tNama').value.trim(),alamat:$('tAlamat').value.trim(),hp:$('tHp').value.trim(),tema:$('tTema').value,logo};
     const r=await db.from('pengaturan').upsert(Object.entries(t).map(([kunci,nilai])=>({kunci,nilai})));
     if(r.error)throw r.error;
-    logoKini=logo;logoPilih='';$('tLogo').value='';pratinjau();
+    logoKini=logo;latarKini=latar;logoPilih=latarPilih='';$('tLogo').value=$('tLatar').value='';pratinjau();
     window.pakaiTema?.(t);
     info('Tersimpan. Muat ulang halaman untuk melihat semua perubahan.');
   }catch(e){info('Gagal: '+e.message)}
@@ -506,6 +520,7 @@ async function simpanTampilan(logoBaru){
 }
 $('tSimpan').onclick=()=>simpanTampilan();
 $('tHapus').onclick=()=>simpanTampilan('');
+$('tHapusLatar').onclick=()=>simpanTampilan(undefined,'');
 $('burger').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 document.querySelector('main').onclick=()=>$('side').classList.remove('open');
 
