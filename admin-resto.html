@@ -78,6 +78,12 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 .row2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 #chart{max-height:270px}.stat em.mute{color:var(--mute)}.mid,.all{align-items:start}.stat{align-content:start}
 #set{width:100%;max-width:720px}#sub{margin:4px 0 0 28px;border-left:1px solid var(--line);padding-left:8px}#sub a{padding:10px 12px;font-size:15px}#sub a.on{background:#1d3a46}
+#set:has(.dua:not([hidden])){max-width:1100px}.dua{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:900px){.dua{grid-template-columns:1fr}}
+.pvHp{max-width:300px;margin:auto;border:6px solid #000;border-radius:24px;overflow:hidden;background:#fbf7f5;color:#24150f;text-align:center}
+#pvHead{color:#fff;font-weight:800;padding:12px;text-align:left;border-bottom:4px solid}
+.pvIsi{padding:24px 16px 40px;display:grid;gap:14px;justify-items:center}#pvLogo{max-width:180px;max-height:100px}#pvNama{font-size:20px}
+#pvTombol{color:#fff;font-weight:700;border-radius:8px;padding:11px 24px}
+#pvStruk{background:#fff;color:#000;font:12px/1.5 monospace;padding:12px;max-width:260px;margin:auto;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -105,7 +111,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     </div><div class="card"><h2><span class="i" data-i="jam"></span>Aktivitas Terbaru</h2><div id="acts"></div></div></div>
   </section>
   <section id="set" class="left" hidden>
-    <div class="card" data-s="tampilan"><h2>Nama, Logo, dan Tema</h2>
+    <div class="dua" data-s="tampilan"><div class="card"><h2>Nama, Logo, dan Tema</h2>
       <label>Nama resto<input id="tNama" maxlength="40" placeholder="Resto Kalensari"></label>
       <label>Logo (PNG transparan)<input id="tLogo" type="file" accept="image/*"></label>
       <label>Alamat (tercetak di struk)<input id="tAlamat" maxlength="100"></label>
@@ -113,6 +119,11 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option></select></label>
       <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
     </div>
+    <div class="card pv"><h2>Pratinjau</h2>
+      <div class="pvHp"><div id="pvHead"></div><div class="pvIsi"><img id="pvLogo" alt="Logo" hidden><b id="pvNama"></b><div id="pvTombol">Pesan Sekarang</div></div></div>
+      <p class="mute" style="margin:14px 0 6px">Struk</p><pre id="pvStruk"></pre>
+      <p class="mute" style="margin-top:8px">Perkiraan tampilan, belum tentu sama persis.</p>
+    </div></div>
     <div class="card" data-s="staf"><h2>Tambah Staf</h2>
       <div class="row2" id="peranBtn"></div>
       <div id="fStaf" hidden>
@@ -452,14 +463,24 @@ $('nav').onclick=e=>{
   if(a.dataset.m==='Pengaturan')return buka('tampilan');
   buka(a.dataset.sub);$('side').classList.remove('open');
 };
-let logoKini='';
+let logoKini='',logoPilih='';
+function pratinjau(){
+  const W={'':['#9d0f1b','#f5b800'],merah:['#b91c1c','#f5b800'],hijau:['#15803d','#84cc16'],biru:['#1d4ed8','#38bdf8'],ungu:['#7e22ce','#f0abfc'],hitam:['#27272a','#d4a94a']};
+  const [m,k]=W[$('tTema').value]||W[''],nama=$('tNama').value.trim()||'Resto Kalensari',logo=logoPilih||logoKini;
+  $('pvHead').textContent='Kasir '+nama;$('pvHead').style.background=$('pvTombol').style.background=m;$('pvHead').style.borderColor=k;
+  $('pvLogo').hidden=!logo;if(logo)$('pvLogo').src=logo;
+  $('pvNama').textContent=nama;
+  $('pvStruk').textContent=[nama.toUpperCase(),$('tAlamat').value.trim(),$('tHp').value.trim()&&'HP: '+$('tHp').value.trim(),'--------------------------','1 x Nasi Goreng   Rp25.000','TOTAL             Rp25.000'].filter(Boolean).join('\n');
+}
+['tNama','tAlamat','tHp','tTema'].forEach(i=>$(i).oninput=pratinjau);
+$('tLogo').onchange=()=>{const f=$('tLogo').files[0];if(logoPilih)URL.revokeObjectURL(logoPilih);logoPilih=f?URL.createObjectURL(f):'';pratinjau()};
 async function muatTampilan(){
   $('tSimpan').disabled=true;$('tInfo').textContent='';
   const r=await db.from('pengaturan').select('*');
   if(r.error){$('tInfo').textContent='Gagal memuat: '+r.error.message;return}
   const t=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
   $('tNama').value=t.nama||'';$('tAlamat').value=t.alamat||'';$('tHp').value=t.hp||'';$('tTema').value=t.tema||'';
-  $('tLogo').value='';logoKini=t.logo||'';$('tSimpan').disabled=false;
+  $('tLogo').value='';logoPilih='';logoKini=t.logo||'';$('tSimpan').disabled=false;pratinjau();
 }
 async function simpanTampilan(logoBaru){
   const info=t=>$('tInfo').textContent=t;
@@ -477,7 +498,7 @@ async function simpanTampilan(logoBaru){
     const t={nama:$('tNama').value.trim(),alamat:$('tAlamat').value.trim(),hp:$('tHp').value.trim(),tema:$('tTema').value,logo};
     const r=await db.from('pengaturan').upsert(Object.entries(t).map(([kunci,nilai])=>({kunci,nilai})));
     if(r.error)throw r.error;
-    logoKini=logo;$('tLogo').value='';
+    logoKini=logo;logoPilih='';$('tLogo').value='';pratinjau();
     window.pakaiTema?.(t);
     info('Tersimpan. Muat ulang halaman untuk melihat semua perubahan.');
   }catch(e){info('Gagal: '+e.message)}
