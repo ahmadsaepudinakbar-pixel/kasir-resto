@@ -117,7 +117,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <label>Gambar background (halaman pelanggan dan masuk staf)<input id="tLatar" type="file" accept="image/*"></label>
       <label>Alamat (tercetak di struk)<input id="tAlamat" maxlength="100"></label>
       <label>Nomor HP (tercetak di struk)<input id="tHp" maxlength="20" inputmode="tel"></label>
-      <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option></select></label>
+      <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option><option value="pedas">Seblak &amp; Pedas (template)</option></select></label>
       <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button> <button class="pill" id="tHapusLatar">Pakai background asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
     </div>
     <div class="card pv"><h2>Pratinjau</h2>
@@ -466,13 +466,13 @@ $('nav').onclick=e=>{
 };
 let logoKini='',logoPilih='',latarKini='',latarPilih='';
 function pratinjau(){
-  const W={'':['#9d0f1b','#f5b800'],merah:['#b91c1c','#f5b800'],hijau:['#15803d','#84cc16'],biru:['#1d4ed8','#38bdf8'],ungu:['#7e22ce','#f0abfc'],hitam:['#27272a','#d4a94a']};
+  const W={'':['#9d0f1b','#f5b800'],merah:['#b91c1c','#f5b800'],hijau:['#15803d','#84cc16'],biru:['#1d4ed8','#38bdf8'],ungu:['#7e22ce','#f0abfc'],hitam:['#27272a','#d4a94a'],pedas:['#c2170a','#ffb000']};
   const [m,k]=W[$('tTema').value]||W[''],nama=$('tNama').value.trim()||'Resto Kalensari',logo=logoPilih||logoKini;
   $('pvHead').textContent='Kasir '+nama;$('pvHead').style.background=$('pvTombol').style.background=m;$('pvHead').style.borderColor=k;
   $('pvLogo').hidden=!logo;if(logo)$('pvLogo').src=logo;
   $('pvNama').textContent=nama;
   const latar=latarPilih||latarKini,isi=document.querySelector('.pvIsi');
-  isi.style.background=latar?`url(${JSON.stringify(latar)}) center/cover`:'';
+  isi.style.background=latar?`url(${JSON.stringify(latar)}) center/cover`:$('tTema').value==='pedas'?'linear-gradient(160deg,#c2170a,#e8590c 55%,#6b0f05)':'';
   $('pvNama').style.cssText=latar?'background:#fff;border-radius:8px;padding:2px 10px':'';
   $('pvStruk').textContent=[nama.toUpperCase(),$('tAlamat').value.trim(),$('tHp').value.trim()&&'HP: '+$('tHp').value.trim(),'--------------------------','1 x Nasi Goreng   Rp25.000','TOTAL             Rp25.000'].filter(Boolean).join('\n');
 }

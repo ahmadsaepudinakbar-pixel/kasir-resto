@@ -5,8 +5,12 @@
   const WARNA = { // [utama, gelap, aksen]
     merah: ['#b91c1c', '#7f1d1d', '#f5b800'], hijau: ['#15803d', '#14532d', '#84cc16'],
     biru: ['#1d4ed8', '#172554', '#38bdf8'], ungu: ['#7e22ce', '#3b0764', '#f0abfc'],
-    hitam: ['#27272a', '#09090b', '#d4a94a']
+    hitam: ['#27272a', '#09090b', '#d4a94a'],
+    pedas: ['#c2170a', '#6b0f05', '#ffb000']
   };
+  // Motif cabai untuk template Seblak & pedas
+  const cabai = "<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><g id='c'><path d='M28 30C52 34 60 56 48 80C50 58 40 46 24 42Z' fill='#ff4d1f'/><path d='M24 42Q18 32 28 30Q34 34 24 42M27 31Q24 22 32 18' fill='#3f8f2f' stroke='#3f8f2f' stroke-width='3'/></g><use href='#c' transform='translate(120 60) rotate(40)'/></svg>";
+  const MOTIF = `url("data:image/svg+xml,${encodeURIComponent(cabai)}"), linear-gradient(160deg,#c2170a,#e8590c 55%,#6b0f05)`;
   const AWAL = 'Resto Kalensari';
   const judulAsli = document.title;
   let lama = AWAL;
@@ -24,6 +28,14 @@
     if (logo) css += `.i-logo,.i-logoresto,body.resto #judul::before{background:url(${JSON.stringify(logo)}) center/contain no-repeat!important}`;
     const latar = /^https:\/\//.test(t.latar || '') ? t.latar : '';
     if (latar) css += `body.stafbg,body.resto{background-image:url(${JSON.stringify(latar)})!important}`;
+    if (t.tema === 'pedas') {
+      if (!latar) css += `body.stafbg,body.resto{background:${MOTIF} fixed!important}`;
+      css += `body.resto .box{border:3px dashed #e8590c;border-radius:22px 8px}
+        body.resto .tabs{border:3px solid var(--k)}
+        body.resto .item img{border-radius:18px 6px;border:3px solid #e8590c}
+        body.resto .bar button{border-radius:999px}
+        body.resto h2::before{content:"🌶️ "}`;
+    }
     s.textContent = css;
 
     const nama = t.nama || AWAL;
