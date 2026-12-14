@@ -31,7 +31,7 @@
         body.resto .item .inf{width:100%}
         body.resto .item .qt{justify-content:center}` },
     nasi: { ikon: '🍚', warna: '#b9863b', sudut: '6px 20px', garis: '3px double',
-      latar: svg(48, "<rect width='48' height='48' fill='#c99a52'/><g fill='#e3b566' stroke='#8a632c'><path d='M1 1h22v7H1zM1 9h22v7H1zM1 17h22v6H1zM25 25h22v7H25zM25 33h22v7H25zM25 41h22v6H25z'/><path d='M25 1h7v22h-7zM33 1h7v22h-7zM41 1h6v22h-6zM1 25h7v22H1zM9 25h7v22H9zM17 25h6v22h-6z'/></g>"),
+      latar: 'linear-gradient(rgba(38,74,22,.86),rgba(24,48,13,.94)), ' + svg(48, "<rect width='48' height='48' fill='#c99a52'/><g fill='#e3b566' stroke='#8a632c'><path d='M1 1h22v7H1zM1 9h22v7H1zM1 17h22v6H1zM25 25h22v7H25zM25 33h22v7H25zM25 41h22v6H25z'/><path d='M25 1h7v22h-7zM33 1h7v22h-7zM41 1h6v22h-6zM1 25h7v22H1zM9 25h7v22H9zM17 25h6v22h-6z'/></g>"),
       lain: 'body.resto .box{background:#fffdf2}' }
   };
   const AWAL = 'Resto Kalensari';
