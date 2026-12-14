@@ -218,7 +218,7 @@ async function daftarMenu(){
   MN=r.data;
   {const sr=await db.rpc('stok_sisa');SS={};if(!sr.error)sr.data.forEach(x=>SS[x.id]=x.sisa)}
   $('kats').innerHTML=[...new Set(MN.map(m=>m.grup).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
-  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.topping?.length?' · '+m.topping.length+' topping':''}${m.stok_harian!=null?' · '+(SS[m.id]===0?'<b>STOK HABIS</b>':'sisa '+SS[m.id]+'/'+m.stok_harian):''}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
+  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.topping?.length?' · '+m.topping.length+' topping':''}${m.stok_harian!=null?' · '+(SS[m.id]===0?'<b>STOK HABIS</b>':'sisa '+SS[m.id]+'/'+m.stok_harian):''}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button><button class="pill" data-del="${m.id}">Hapus</button></div>`).join('')||'Belum ada menu.';
 }
 let editId=null;
 let urlPratinjau='';
@@ -260,6 +260,13 @@ function ubah(m){
 }
 $('mBatal').onclick=()=>kosong();
 $('menus').onclick=async e=>{
+  const d=e.target.dataset.del;
+  if(d){
+    if(!confirm('Hapus menu ini? Kalau hanya sedang kosong, pakai Tandai habis.'))return;
+    const r=await db.from('menu').delete().eq('id',d);
+    if(r.error)return alert(r.error.message);
+    return daftarMenu();
+  }
   const u=MN.find(x=>x.id==e.target.dataset.edit);if(u)return ubah(u);
   const m=MN.find(x=>x.id==e.target.dataset.id);if(!m)return;
   const r=await db.from('menu').update({aktif:!m.aktif}).eq('id',m.id);

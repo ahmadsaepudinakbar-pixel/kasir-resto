@@ -590,6 +590,7 @@ function pilihPeran(){
   kerangkaStaf(`<h2><span class="i i-orang"></span>Masuk Sebagai</h2><div class="gr">${Object.entries(ROLES).map(([k,v])=>`<button class="rl ${k}" onclick="peran('${k}')"><span class="i i-${IKON[k]} ic"></span><span class="tx">${v[0]}</span><span class="cv">›</span></button>`).join('')}</div>`);
 }
 function peran(k){
+  if(k==='admin')return location.href='admin-resto.html';
   const R=ROLES[k];
   kerangkaStaf(`<h2><span class="i i-${IKON[k]} ic2"></span>${R[0]}</h2>${k==='admin'?'':'<input id="us" placeholder="Nama staf" autocomplete="username">'}<input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><div class="aks"><button id="masuk" class="rl ${k}" style="justify-content:center">Masuk</button><button class="q" onclick="pilihPeran()">Kembali</button></div><p><small id="er"></small></p>`);
   const go=async()=>{const s=document.getElementById('us')?.value.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -665,7 +666,8 @@ function qr(t=app){
   n.onchange=buat;buat();
 }
 
-if(layar==='qr')qr();
+if(layar==='admin')location.replace('admin-resto.html');
+else if(layar==='qr')qr();
 else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
 else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent=layar==='pelayan'?'Pilih Menu':'Layar '+layar;staf()}
 else if(meja)pelanggan();
