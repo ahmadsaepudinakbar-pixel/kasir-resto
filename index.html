@@ -409,7 +409,8 @@ async function cetak(o,tipe){
   const W=lebar(), g='-'.repeat(W), k=layar==='kasir';
   if(!k&&!isi(o).length)return true;
   const judul=tipe==='struk'?'STRUK PEMBAYARAN':k?'PESANAN KASIR':layar.toUpperCase();
-  const L=[tengah('RESTO KALENSARI',W),tengah(judul,W),g,
+  const T=window.TEMA||{};
+  const L=[...bungkus((T.nama||'RESTO KALENSARI').toUpperCase(),W),...(T.alamat?bungkus(T.alamat,W):[]),...(T.hp?bungkus('HP: '+T.hp,W):[]),tengah(judul,W),g,
     ...bungkus('#'+o.id+'  '+lokasi(o),W),...bungkus('Nama: '+o.nama,W),
     new Date(o.dibuat).toLocaleString('id-ID'),...(k&&o.metode?['Bayar: '+(o.metode==='qr'?'QR':'Kasir')]:[]),g];
   isi(o).forEach(i=>{
@@ -481,7 +482,7 @@ function panelPrinter(){
   md.value=mode();atur();lb.value=lebar();lb.onchange=()=>localStorage.setItem('lebar_'+layar,lb.value);
   md.onchange=()=>{localStorage.setItem('mode_'+layar,md.value);atur();status('')};
   sb.onclick=async()=>{try{await (mode()==='usb'?sambungUSB(true):sambungBLE());status('Printer tersambung')}catch(e){status(e.message)}};
-  tes.onclick=()=>{struk.textContent='TES CETAK\nResto Kalensari\nLayar '+layar;kirimPrinter(struk.textContent)};
+  tes.onclick=()=>{struk.textContent='TES CETAK\n'+(window.TEMA?.nama||'Resto Kalensari')+'\nLayar '+layar;kirimPrinter(struk.textContent)};
 }
 async function muat(){
   const kolom=layar==='kasir'?'lunas':layar+'_selesai';
@@ -671,5 +672,6 @@ else if(meja)pelanggan();
 else app.innerHTML=`<div class="box"><h2>Selamat datang</h2><p>Silakan scan QR di meja Anda untuk memesan.</p></div>
   <div class="tautan"><a href="?layar=staf">Masuk Staf</a><a href="display-antrian.html">Display Antrian</a></div>`;
 </script>
+<script src="tema.js"></script>
 </body>
 </html>

@@ -105,6 +105,14 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     </div><div class="card"><h2><span class="i" data-i="jam"></span>Aktivitas Terbaru</h2><div id="acts"></div></div></div>
   </section>
   <section id="set" class="left" hidden>
+    <div class="card" data-s="tampilan"><h2>Nama, Logo, dan Tema</h2>
+      <label>Nama resto<input id="tNama" maxlength="40" placeholder="Resto Kalensari"></label>
+      <label>Logo (PNG transparan)<input id="tLogo" type="file" accept="image/*"></label>
+      <label>Alamat (tercetak di struk)<input id="tAlamat" maxlength="100"></label>
+      <label>Nomor HP (tercetak di struk)<input id="tHp" maxlength="20" inputmode="tel"></label>
+      <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option></select></label>
+      <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
+    </div>
     <div class="card" data-s="staf"><h2>Tambah Staf</h2>
       <div class="row2" id="peranBtn"></div>
       <div id="fStaf" hidden>
@@ -422,7 +430,7 @@ $('sSimpan').onclick=async()=>{
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
+const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -430,13 +438,46 @@ function buka(sub){
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
+  if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
-  if(a.dataset.m==='Pengaturan')return buka('staf');
+  if(a.dataset.m==='Pengaturan')return buka('tampilan');
   buka(a.dataset.sub);$('side').classList.remove('open');
 };
+let logoKini='';
+async function muatTampilan(){
+  $('tSimpan').disabled=true;$('tInfo').textContent='';
+  const r=await db.from('pengaturan').select('*');
+  if(r.error){$('tInfo').textContent='Gagal memuat: '+r.error.message;return}
+  const t=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
+  $('tNama').value=t.nama||'';$('tAlamat').value=t.alamat||'';$('tHp').value=t.hp||'';$('tTema').value=t.tema||'';
+  $('tLogo').value='';logoKini=t.logo||'';$('tSimpan').disabled=false;
+}
+async function simpanTampilan(logoBaru){
+  const info=t=>$('tInfo').textContent=t;
+  $('tSimpan').disabled=true;info('Menyimpan…');
+  try{
+    let logo=logoBaru??logoKini;
+    const f=$('tLogo').files[0];
+    if(f&&logoBaru===undefined){
+      const im=await createImageBitmap(f),s=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const path='logo-'+Date.now()+'.png',u=await db.storage.from('menu').upload(path,await new Promise(ok=>c.toBlob(ok,'image/png')),{contentType:'image/png'});
+      if(u.error)throw u.error;
+      logo=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
+    }
+    const t={nama:$('tNama').value.trim(),alamat:$('tAlamat').value.trim(),hp:$('tHp').value.trim(),tema:$('tTema').value,logo};
+    const r=await db.from('pengaturan').upsert(Object.entries(t).map(([kunci,nilai])=>({kunci,nilai})));
+    if(r.error)throw r.error;
+    logoKini=logo;$('tLogo').value='';
+    window.pakaiTema?.(t);
+    info('Tersimpan. Muat ulang halaman untuk melihat semua perubahan.');
+  }catch(e){info('Gagal: '+e.message)}
+  $('tSimpan').disabled=false;
+}
+$('tSimpan').onclick=()=>simpanTampilan();
+$('tHapus').onclick=()=>simpanTampilan('');
 $('burger').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 document.querySelector('main').onclick=()=>$('side').classList.remove('open');
 
@@ -458,5 +499,6 @@ $('pw').onkeydown=e=>{if(e.key==='Enter')$('masuk').click()};
 $('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};
 mulai();
 </script>
+<script src="tema.js"></script>
 </body>
 </html>
