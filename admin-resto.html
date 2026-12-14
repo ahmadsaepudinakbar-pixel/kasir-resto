@@ -117,13 +117,16 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="card" data-s="staf"><h2>Daftar Staf</h2><div id="staf">Memuat…</div></div>
     <div class="card" data-s="menu"><h2>Tambah Menu</h2>
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
-      <img id="mPratinjau" alt="Pratinjau gambar menu" hidden style="width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:12px">
       <label>Nama menu<input id="mNama" maxlength="60"></label>
       <label>Harga (Rp)<input id="mHarga" type="number" inputmode="numeric" min="0"></label>
       <label>Kategori<select id="mKat"><option>Makanan</option><option>Minuman</option><option>Cemilan</option><option value="">Lainnya (ketik manual)</option></select></label>
       <label id="wSuhu" hidden>Penyajian<select id="mSuhu"><option>Dingin</option><option>Panas</option></select></label>
       <label id="wLain" hidden>Nama kategori<input id="mLain" maxlength="30" list="kats" autocomplete="off"></label><datalist id="kats"></datalist>
       <label>Dicetak di<select id="mLayar"><option value="makanan">Dapur Makanan</option><option value="minuman">Dapur Minuman</option></select></label>
+      <label>Topping (opsional)<input id="mTop" maxlength="300" placeholder="Telur:3000, Keju:2000"></label>
+      <p class="mute" style="margin:-4px 0 10px">Pisahkan dengan koma, format nama:harga. Kosongkan kalau tidak ada topping.</p>
+      <label>Stok per hari (opsional)<input id="mStok" type="number" inputmode="numeric" min="0" placeholder="Mis. 30 porsi"></label>
+      <p class="mute" style="margin:-4px 0 10px">Kosongkan = tidak terbatas. Stok otomatis penuh lagi tiap hari (WIB). Kalau sisa 0, menu tertulis Habis di HP pelanggan.</p>
       <button class="pill ok" id="mSimpan">Simpan menu</button> <button class="pill" id="mBatal" hidden>Batal</button><p id="mErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="menu"><h2>Daftar Menu</h2><div id="menus"></div></div>
@@ -145,15 +148,8 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute">Biaya yang aktif otomatis ditambahkan ke total saat pelanggan checkout.</p>
     </div>
     <div class="card" data-s="biaya"><h2>Daftar Biaya Tambahan</h2><div id="biayas">Memuat…</div></div>
-    <div class="card" data-s="printer"><h2>Cetak Otomatis</h2>
-      <label>Layar kasir<select id="o_kasir"><option value="0">Manual: tekan tombol Cetak</option><option value="1">Otomatis saat pesanan masuk</option></select></label>
-      <label>Layar dapur makanan<select id="o_makanan"><option value="0">Manual: tekan tombol Cetak ulang</option><option value="1">Otomatis saat pesanan masuk</option></select></label>
-      <label>Layar dapur minuman<select id="o_minuman"><option value="0">Manual: tekan tombol Cetak ulang</option><option value="1">Otomatis saat pesanan masuk</option></select></label>
-      <button class="pill ok" id="oSimpan">Simpan</button><p id="oErr" role="alert" style="margin-top:8px"></p>
-      <p class="mute">Berlaku untuk semua perangkat. Kalau manual, kasir akan ditanya "Cetak struk pembayaran?" setiap menerima pembayaran.</p>
-    </div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
-      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option><option value="staf">Masuk Staf</option></select></label>
+      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
       <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
     </div>
@@ -199,27 +195,39 @@ async function dashboard(){
   ikon();
 }
 
-let MN=[];
+let MN=[],SS={};
 async function daftarMenu(){
   const r=await db.from('menu').select('*').order('kategori').order('id');
   if(r.error){$('menus').textContent=r.error.message;return}
   MN=r.data;
+  {const sr=await db.rpc('stok_sisa');SS={};if(!sr.error)sr.data.forEach(x=>SS[x.id]=x.sisa)}
   $('kats').innerHTML=[...new Set(MN.map(m=>m.grup).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
-  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
+  $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.topping?.length?' · '+m.topping.length+' topping':''}${m.stok_harian!=null?' · '+(SS[m.id]===0?'<b>STOK HABIS</b>':'sisa '+SS[m.id]+'/'+m.stok_harian):''}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
 }
 let editId=null;
-function kosong(){pratinjau('');
-  editId=null;['mImg','mNama','mHarga','mLain'].forEach(i=>$(i).value='');
+function kosong(){
+  editId=null;['mImg','mNama','mHarga','mLain','mTop','mStok'].forEach(i=>$(i).value='');
   $('mKat').value='Makanan';$('mKat').onchange();$('mErr').textContent='';$('mBatal').hidden=true;
   document.querySelector('[data-s="menu"] h2').textContent='Tambah Menu';$('mSimpan').textContent='Simpan menu';
 }
+function bacaTopping(t){
+  const out=[];
+  for(const p of t.split(',').map(x=>x.trim()).filter(Boolean)){
+    const [n,h='0']=p.split(':').map(x=>x.trim()),harga=Number(h.replace(/\D/g,'')||0);
+    if(!n||n.length>40||out.some(o=>o.nama.toLowerCase()===n.toLowerCase()))throw Error('Format topping salah atau ganda: '+p);
+    out.push({nama:n,harga});
+  }
+  if(out.length>12)throw Error('Maksimal 12 topping.');
+  return out;
+}
 function ubah(m){
-  kosong();editId=m.id;pratinjau(m.foto);$('mNama').value=m.nama;$('mHarga').value=m.harga;
+  kosong();editId=m.id;$('mNama').value=m.nama;$('mHarga').value=m.harga;
   const g=m.grup||'',minum=g.match(/^Minuman ?(Panas|Dingin)?$/);
   $('mKat').value=!g?(m.kategori==='minuman'?'Minuman':'Makanan'):minum?'Minuman':['Makanan','Cemilan'].includes(g)?g:'';
   $('mKat').onchange();
   if(minum?.[1])$('mSuhu').value=minum[1];
   if($('mKat').value==='')$('mLain').value=g;
+  $('mTop').value=(m.topping||[]).map(t=>t.nama+':'+t.harga).join(', ');$('mStok').value=m.stok_harian??'';
   $('mLayar').value=m.kategori;$('mBatal').hidden=false;
   document.querySelector('[data-s="menu"] h2').textContent='Ubah Menu';$('mSimpan').textContent='Simpan perubahan';
   $('mErr').textContent=m.foto?'Kosongkan gambar kalau fotonya tidak diganti.':'';
@@ -238,15 +246,6 @@ async function kecil(f,mx=700,q=.8){
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   return new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
 }
-let urlPratinjau='';
-function pratinjau(src){
-  const im=$('mPratinjau');
-  if(urlPratinjau){URL.revokeObjectURL(urlPratinjau);urlPratinjau=''}
-  if(src instanceof Blob)src=urlPratinjau=URL.createObjectURL(src);
-  im.hidden=!src;
-  if(src)im.src=src;else im.removeAttribute('src');
-}
-$('mImg').onchange=()=>pratinjau($('mImg').files[0]||(editId&&MN.find(x=>x.id==editId)?.foto)||'');
 $('mKat').onchange=()=>{
   const k=$('mKat').value;
   $('wSuhu').hidden=k!=='Minuman';$('wLain').hidden=k!=='';
@@ -255,6 +254,8 @@ $('mKat').onchange=()=>{
 $('mSimpan').onclick=async()=>{
   const nama=$('mNama').value.trim(),harga=+$('mHarga').value,kat=$('mKat').value,grup=kat==='Minuman'?'Minuman '+$('mSuhu').value:kat||$('mLain').value.trim(),f=$('mImg').files[0],info=t=>$('mErr').textContent=t;
   if(!nama||!(harga>0)||!grup)return info('Isi nama, harga, dan kategori.');
+  const sv=$('mStok').value.trim(),stok_harian=sv===''?null:Number(sv);
+  if(stok_harian!==null&&(!Number.isInteger(stok_harian)||stok_harian<0))return info('Stok harus bilangan bulat 0 atau lebih, atau kosong.');
   $('mSimpan').disabled=true;info('Menyimpan…');
   try{
     let foto=null;
@@ -263,7 +264,7 @@ $('mSimpan').onclick=async()=>{
       if(u.error)throw u.error;
       foto=db.storage.from('menu').getPublicUrl(path).data.publicUrl;
     }
-    const isi={nama,harga,grup,kategori:$('mLayar').value,...(foto&&{foto})};
+    const isi={nama,harga,grup,kategori:$('mLayar').value,topping:bacaTopping($('mTop').value),stok_harian,...(foto&&{foto})};
     const r=await(editId?db.from('menu').update(isi).eq('id',editId):db.from('menu').insert({...isi,aktif:true}));
     if(r.error)throw r.error;
     kosong();info('Menu tersimpan.');daftarMenu();
@@ -351,7 +352,7 @@ $('biayas').onclick=async e=>{
 
 function buatQr(){
   const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
-  const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':j==='staf'?'?layar=staf':'?layar=pelayan');
+  const link=BASE+(j==='meja'?'?meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?'?mode=dt':'?layar=pelayan');
   $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;
 }
 $('qJenis').onchange=$('qNo').oninput=buatQr;
@@ -391,20 +392,8 @@ $('sSimpan').onclick=async()=>{
   if(r.error)return info('Gagal: '+r.error);
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
-const OTO=['kasir','makanan','minuman'];
-async function muatOto(){
-  const r=await db.from('pengaturan').select('*');
-  if(r.error){$('oErr').textContent='Gagal memuat: '+r.error.message;return}
-  const p=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
-  OTO.forEach(k=>$('o_'+k).value=p['auto_'+k]==='1'?'1':'0');
-  $('oErr').textContent='';
-}
-$('oSimpan').onclick=async()=>{
-  const r=await db.from('pengaturan').upsert(OTO.map(k=>({kunci:'auto_'+k,nilai:$('o_'+k).value})));
-  $('oErr').textContent=r.error?'Gagal: '+r.error.message:'Tersimpan. Layar kasir dan dapur memakainya dalam beberapa detik.';
-};
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
+const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -412,7 +401,7 @@ function buka(sub){
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatOto();else if(!sub)dashboard();
+  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
