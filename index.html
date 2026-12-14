@@ -499,26 +499,29 @@ async function muat(){
     const sl=q2.error?[]:q2.data.filter(adaSiap);
     if(sl.length)siapHtml='<h3>Siap diambil ('+sl.length+')</h3>'+sl.map(o=>`<div class="box row"><span><b>#${o.id}</b> ${esc(lokasi(o))}, ${esc(o.nama)}</span><button onclick="ambil(${o.id})">Sudah diambil</button></div>`).join('');
   }
-  app.innerHTML=(data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})${layar==='kasir'&&o.metode?` <span class="mt${o.metode==='qr'?' qr':''}">${o.metode==='qr'?'Bayar QR':'Bayar di kasir'}</span>`:''}
+  const strukHtml=layar==='kasir'&&strukAkhir?`<div class="box dtbox"><b>Pembayaran #${strukAkhir.id} diterima</b><p style="margin:8px 0 0"><button onclick="cetak(strukAkhir,'struk')">Cetak struk</button> <button class="q" onclick="tutupStruk()">Tutup</button></p></div>`:'';
+  app.innerHTML=strukHtml+(data.map(o=>`<div class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})${layar==='kasir'&&o.metode?` <span class="mt${o.metode==='qr'?' qr':''}">${o.metode==='qr'?'Bayar QR':'Bayar di kasir'}</span>`:''}
    ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}${i.top?.length?`<br><small>+ ${esc(i.top.map(t=>t.nama).join(', '))}</small>`:''}${i.cat?`<br><small><b>Catatan: ${esc(i.cat)}</b></small>`:''}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
    ${layar==='kasir'?`${(o.biaya||[]).map(b=>`<div class="row"><span>${esc(b.nama)}</span>${rp(b.jumlah)}</div>`).join('')}<h3>Total ${rp(o.total)}</h3><button onclick="bayar(${o.id})">Terima pembayaran</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
-   :`<p>${o.mulai_masak?'<small>🍳 Sedang dimasak</small><br>':`<button class="q" onclick="mulaiMasak(${o.id})">Mulai dimasak</button> `}<button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak ulang</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>')+siapHtml;
-  // Semua layar (kasir, makanan, minuman) mencetak tiket baru otomatis
-  {
-    const kunci='cetak_'+layar, sudah=JSON.parse(localStorage.getItem(kunci)||'[]');
-    if(sibuk)return;
-    sibuk=true;
-    for(const o of data)if(!sudah.includes(o.id)){
-      if(!await cetak(o))break;
-      sudah.push(o.id);localStorage.setItem(kunci,JSON.stringify(sudah.slice(-300)));
-    }
-    sibuk=false;
+   :`<p>${o.mulai_masak?'<small>🍳 Sedang dimasak</small><br>':`<button class="q" onclick="mulaiMasak(${o.id})">Mulai dimasak</button> `}<button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>')+siapHtml;
+  // Cetak otomatis diatur admin (Pengaturan > Printer). Saat mati, pesanan ditandai sudah lewat
+  // supaya pesanan lama tidak tercetak sekaligus ketika dinyalakan.
+  const kunci='cetak_'+layar, sudah=JSON.parse(localStorage.getItem(kunci)||'[]'), auto=pg[kunci]==='ya';
+  if(sibuk)return;
+  sibuk=true;
+  for(const o of data)if(!sudah.includes(o.id)){
+    if(auto&&!await cetak(o))break;
+    sudah.push(o.id);localStorage.setItem(kunci,JSON.stringify(sudah.slice(-300)));
   }
+  sibuk=false;
 }
 async function ambil(id){cek(await db.from('pesanan').update({diambil:true}).eq('id',id));muat()}
 async function mulaiMasak(id){cek(await db.from('pesanan').update({mulai_masak:new Date().toISOString()}).eq('id',id));muat()}
 async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
-async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));cetak(o,'struk');muat()}
+async function bayar(id){const o=data.find(x=>x.id===id);cek(await db.from('pesanan').update({lunas:true}).eq('id',id));strukAkhir=o;if(pg.cetak_kasir==='ya')cetak(o,'struk');muat()}
+// Kotak ini tetap ada untuk mencetak struk manual atau mengulang
+let strukAkhir=null;
+function tutupStruk(){strukAkhir=null;muat()}
 async function batal(id){if(confirm('Batalkan pesanan ini?')){cek(await db.from('pesanan').delete().eq('id',id));muat()}}
 async function staf(){
   const {data:{session}}=await db.auth.getSession();

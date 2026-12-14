@@ -117,6 +117,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="card" data-s="staf"><h2>Daftar Staf</h2><div id="staf">Memuat…</div></div>
     <div class="card" data-s="menu"><h2>Tambah Menu</h2>
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
+      <img id="mPratinjau" alt="Pratinjau gambar menu" hidden style="width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:12px">
       <label>Nama menu<input id="mNama" maxlength="60"></label>
       <label>Harga (Rp)<input id="mHarga" type="number" inputmode="numeric" min="0"></label>
       <label>Kategori<select id="mKat"><option>Makanan</option><option>Minuman</option><option>Cemilan</option><option value="">Lainnya (ketik manual)</option></select></label>
@@ -148,6 +149,13 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute">Biaya yang aktif otomatis ditambahkan ke total saat pelanggan checkout.</p>
     </div>
     <div class="card" data-s="biaya"><h2>Daftar Biaya Tambahan</h2><div id="biayas">Memuat…</div></div>
+    <div class="card" data-s="printer"><h2>Cetak Otomatis</h2>
+      <label>Kasir<select id="co_kasir"><option value="tidak">Mati</option><option value="ya">Aktif</option></select></label>
+      <label>Dapur Makanan<select id="co_makanan"><option value="tidak">Mati</option><option value="ya">Aktif</option></select></label>
+      <label>Dapur Minuman<select id="co_minuman"><option value="tidak">Mati</option><option value="ya">Aktif</option></select></label>
+      <p class="mute">Aktif = pesanan baru (dan struk di kasir) langsung tercetak. Printernya diatur di layar Kasir/Dapur masing-masing.</p>
+      <button class="pill ok" id="coSimpan">Simpan</button><p id="coErr" role="alert" style="margin-top:8px"></p>
+    </div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
       <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
@@ -205,7 +213,16 @@ async function daftarMenu(){
   $('menus').innerHTML=MN.map(m=>`<div class="act">${m.foto?`<img class="foto" src="${esc(m.foto)}" alt="">`:'<div class="foto"></div>'}<div><b>${esc(m.nama)}</b><div class="mute">${esc(m.grup||'Lainnya')}, ${rp(m.harga)}${m.topping?.length?' · '+m.topping.length+' topping':''}${m.stok_harian!=null?' · '+(SS[m.id]===0?'<b>STOK HABIS</b>':'sisa '+SS[m.id]+'/'+m.stok_harian):''}${m.aktif?'':' (habis)'}</div></div><button class="pill" style="margin-left:auto" data-edit="${m.id}">Ubah</button><button class="pill" data-id="${m.id}">${m.aktif?'Tandai habis':'Aktifkan'}</button></div>`).join('')||'Belum ada menu.';
 }
 let editId=null;
-function kosong(){
+let urlPratinjau='';
+function pratinjau(src){
+  const im=$('mPratinjau');
+  if(urlPratinjau){URL.revokeObjectURL(urlPratinjau);urlPratinjau=''}
+  if(src instanceof Blob)src=urlPratinjau=URL.createObjectURL(src);
+  im.hidden=!src;
+  if(src)im.src=src;else im.removeAttribute('src');
+}
+$('mImg').onchange=()=>pratinjau($('mImg').files[0]||(editId&&MN.find(x=>x.id==editId)?.foto)||'');
+function kosong(){pratinjau('');
   editId=null;['mImg','mNama','mHarga','mLain','mTop','mStok'].forEach(i=>$(i).value='');
   $('mKat').value='Makanan';$('mKat').onchange();$('mErr').textContent='';$('mBatal').hidden=true;
   document.querySelector('[data-s="menu"] h2').textContent='Tambah Menu';$('mSimpan').textContent='Simpan menu';
@@ -221,7 +238,7 @@ function bacaTopping(t){
   return out;
 }
 function ubah(m){
-  kosong();editId=m.id;$('mNama').value=m.nama;$('mHarga').value=m.harga;
+  kosong();editId=m.id;pratinjau(m.foto);$('mNama').value=m.nama;$('mHarga').value=m.harga;
   const g=m.grup||'',minum=g.match(/^Minuman ?(Panas|Dingin)?$/);
   $('mKat').value=!g?(m.kategori==='minuman'?'Minuman':'Makanan'):minum?'Minuman':['Makanan','Cemilan'].includes(g)?g:'';
   $('mKat').onchange();
@@ -272,6 +289,18 @@ $('mSimpan').onclick=async()=>{
   $('mSimpan').disabled=false;
 };
 
+const CO=['kasir','makanan','minuman'];
+async function muatCetak(){
+  $('coErr').textContent='';$('coSimpan').disabled=true;
+  const r=await db.from('pengaturan').select('*');
+  if(r.error){$('coErr').textContent='Gagal memuat: '+r.error.message;return}
+  const p=Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]));
+  CO.forEach(k=>$('co_'+k).value=p['cetak_'+k]==='ya'?'ya':'tidak');$('coSimpan').disabled=false;
+}
+$('coSimpan').onclick=async()=>{
+  const r=await db.from('pengaturan').upsert(CO.map(k=>({kunci:'cetak_'+k,nilai:$('co_'+k).value})));
+  $('coErr').textContent=r.error?'Gagal: '+r.error.message:'Tersimpan. Berlaku di layar kasir/dapur dalam sekitar 20 detik.';
+};
 async function muatPg(){
   const r=await db.from('pengaturan').select('*');
   if(r.error){$('pErr').textContent='Gagal memuat: '+r.error.message+'. Sudah menjalankan pembayaran.sql?';return}
@@ -393,7 +422,7 @@ $('sSimpan').onclick=async()=>{
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
 $('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR'};
+const SUB={staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -401,7 +430,7 @@ function buka(sub){
   $('h1').textContent=sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(!sub)dashboard();
+  if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
