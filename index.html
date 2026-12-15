@@ -557,7 +557,7 @@ function tandaiCari(){
   if(k){k.style.outline='4px solid #f59e0b';app.prepend(k)}
 }
 // ---------- Kasir: tab Belum Bayar / Siap Diambil / Riwayat / Tutup Kasir ----------
-let kTab='belum', nSiap=0, riwayat=[], riwayatNo=0, shiftAkhir=null;
+let kTab='belum', nSiap=0, riwayat=[], riwayatNo=0, shiftAkhir=null, batasShift=null;
 const TABK=[['belum','Belum Bayar'],['siap','Siap Diambil'],['riwayat','Riwayat'],['tutup','Tutup Kasir']];
 const caraK=o=>(o.cara_bayar||(o.metode==='qr'?'qris':'tunai'))==='qris'?'QRIS':'Tunai';
 const jamK=o=>new Date(o.dibuat).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
@@ -597,7 +597,7 @@ async function muatTutup(){
   if(r.error){app.innerHTML=`<div class="box"><b>Tutup kasir belum siap.</b><p>Jalankan <code>tahap1.sql</code> di Supabase (SQL Editor), lalu muat ulang halaman.</p><small>${esc(r.error.message)}</small></div>`;return}
   const d=r.data, jml=l=>l.reduce((t,o)=>t+o.total,0), tunaiL=d.filter(o=>o.cara_bayar!=='qris'), qrisL=d.filter(o=>o.cara_bayar==='qris');
   const tunai=jml(tunaiL), qris=jml(qrisL);
-  app.innerHTML=`${data.length?`<div class="box dtbox"><b>Masih ada ${data.length} pesanan belum dibayar.</b> Selesaikan atau batalkan dulu bila perlu.</div>`:''}
+  app.innerHTML=`${data.length?`<div class="box dtbox"><b>Masih ada ${data.length} pesanan belum dibayar.</b> Selesaikan atau batalkan dulu bila perlu. Bila tetap ditutup, pesanan ini dicatat sebagai serah terima ke kasir shift berikutnya.</div>`:''}
    <div class="box"><h3 style="margin-top:0">Penjualan Anda sejak shift terakhir</h3>
     <div class="row"><span>Pesanan dibayar</span><b>${d.length}</b></div>
     <div class="row"><span>Tunai</span><b>${rp(tunai)}</b></div>
@@ -635,13 +635,14 @@ function tampilShift(){
    <div class="row"><span>QRIS</span><b>${rp(+s.qris)}</b></div>
    <div class="row"><span>Uang dihitung</span><b>${rp(+s.uang_dihitung)}</b></div>
    <div class="row"><span>Selisih</span><b style="color:${sel===0?'#14532d':'#b91c1c'}">${sel===0?'Pas':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</b></div>
+   ${+s.belum_bayar>0?`<div class="row"><span>Serah terima (belum bayar)</span><b>${s.belum_bayar} pesanan · ${rp(+s.belum_bayar_total)}</b></div>`:''}
    <p style="margin:10px 0 0"><button onclick="cetakShift()">Cetak ringkasan</button> <button class="q" onclick="gantiTab('belum')">Kembali</button></p></div>`;
 }
 function cetakShift(){
   const s=shiftAkhir,W=lebar(),g='='.repeat(W),mm=W>32?72:48,T=window.TEMA||{};
   const L=[...bungkus((T.nama||'RESTO KALENSARI').toUpperCase(),W),tengah('TUTUP KASIR',W),g,'Kasir: '+(s.kasir||'-'),new Date(s.waktu).toLocaleString('id-ID'),'-'.repeat(W),
     ...baris('Pesanan',String(s.jumlah),W),...baris('Tunai',rp(+s.tunai),W),...baris('QRIS',rp(+s.qris),W),...baris('Uang dihitung',rp(+s.uang_dihitung),W),g,
-    ...baris('SELISIH',(+s.selisih>0?'+':'')+rp(+s.selisih),W),g,...(s.catatan?bungkus('Catatan: '+s.catatan,W):[])];
+    ...baris('SELISIH',(+s.selisih>0?'+':'')+rp(+s.selisih),W),g,...(+s.belum_bayar>0?[...bungkus('SERAH TERIMA ke shift berikutnya',W),...baris('Belum bayar',String(s.belum_bayar),W),...baris('Total',rp(+s.belum_bayar_total),W),g]:[]),...(s.catatan?bungkus('Catatan: '+s.catatan,W):[])];
   struk.style.width=mm+'mm';struk.style.fontSize=Math.floor(mm*3.78/(W*0.62)*10)/10+'px';
   struk.textContent=L.join('\n');
   return kirimPrinter(struk.textContent);
@@ -654,6 +655,7 @@ async function muat(){
   const r=await q.order('id');
   if(r.error)return;
   data=r.data;
+  if(layar==='kasir'){const w=await db.rpc('waktu_shift_terakhir');batasShift=w.error||!w.data?null:new Date(w.data)}
   let siapHtml='';nSiap=0;
   if(layar==='kasir'){
     const a=new Date();a.setHours(0,0,0,0);
@@ -663,7 +665,7 @@ async function muat(){
     if(sl.length)siapHtml='<h3>Siap diambil ('+sl.length+')</h3>'+sl.map(o=>`<div class="box row"><span><b>#${o.id}</b> ${esc(lokasi(o))}, ${esc(o.nama)}</span><button onclick="ambil(${o.id})">Sudah diambil</button></div>`).join('');
   }
   const strukHtml=layar==='kasir'&&strukAkhir?`<div class="box dtbox"><b>Pembayaran #${strukAkhir.id} diterima</b><p style="margin:8px 0 0"><button onclick="cetak(strukAkhir,'struk')">Cetak struk</button> <button class="q" onclick="tutupStruk()">Tutup</button></p></div>`:'';
-  const belumHtml=strukHtml+(data.map(o=>`<div data-no="${o.id}" class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})${layar==='kasir'&&o.metode?` <span class="mt${o.metode==='qr'?' qr':''}">${o.metode==='qr'?'Bayar QR':'Bayar di kasir'}</span>`:''}
+  const belumHtml=strukHtml+(data.map(o=>`<div data-no="${o.id}" class="box${o.meja==='DT'?' dtbox':''}"><b>${esc(lokasi(o))}, ${esc(o.nama)}</b> (#${o.id})${layar==='kasir'&&o.metode?` <span class="mt${o.metode==='qr'?' qr':''}">${o.metode==='qr'?'Bayar QR':'Bayar di kasir'}</span>`:''}${layar==='kasir'&&batasShift&&new Date(o.dibuat)<batasShift?' <span class="mt" style="background:#f59e0b;color:#000">↪ Serah terima dari shift sebelumnya</span>':''}
    ${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}${i.top?.length?`<br><small>+ ${esc(i.top.map(t=>t.nama).join(', '))}</small>`:''}${i.cat?`<br><small><b>Catatan: ${esc(i.cat)}</b></small>`:''}</span>${layar==='kasir'?rp(i.qty*i.harga):''}</div>`).join('')}
    ${layar==='kasir'?`${(o.biaya||[]).map(b=>`<div class="row"><span>${esc(b.nama)}</span>${rp(b.jumlah)}</div>`).join('')}<h3>Total ${rp(o.total)}</h3><p style="margin:0 0 6px">Pilihan pelanggan: <b>${o.metode==='qr'?'QRIS':'Tunai'}</b>. Terima pembayaran:</p><button onclick="bayar(${o.id},'tunai')">💵 Tunai</button> <button onclick="bayar(${o.id},'qris')">📱 QRIS</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button> <button class="q" onclick="batal(${o.id})">Batalkan</button>`
    :`<p>${o.mulai_masak?'<small>🍳 Sedang dimasak</small><br>':`<button class="q" onclick="mulaiMasak(${o.id})">Mulai dimasak</button> `}<button onclick="selesai(${o.id})">Selesai</button> <button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">Cetak</button></p>`}</div>`).join('')||'<p>Belum ada pesanan.</p>');
