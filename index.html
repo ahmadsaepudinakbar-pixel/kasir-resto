@@ -66,15 +66,15 @@ body.resto .box.kv{border:3px solid var(--em);border-radius:22px;background:#fff
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
 
-/* Pratinjau layar pelanggan di Layar Kasir (sisi kiri) */
-.lp{position:fixed;left:226px;bottom:10px;width:340px;background:#fff;border:3px solid #f5b400;border-radius:14px;box-shadow:0 6px 18px #0004;z-index:9;overflow:hidden}
+/* Pratinjau layar pelanggan di Layar Kasir (sisi kanan, daftar pesanan di kiri) */
+.lp{position:fixed;right:10px;bottom:10px;width:340px;background:#fff;border:3px solid #f5b400;border-radius:14px;box-shadow:0 6px 18px #0004;z-index:9;overflow:hidden}
 .lp.w{top:186px;bottom:auto}
 .lp-h{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:#0b4a26;color:#fff;font-size:.85rem}
 .lp-h span{display:flex;gap:4px}.lp-h button{padding:4px 10px;font-size:.78rem;border-radius:8px;min-width:0}
 .lp-v{position:relative;background:#000;overflow:hidden}
 .lp-v iframe{width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;display:block}
 .lp.t .lp-v{display:none}
-body.lpw.kh main,body.lpw.kh .tabK,body.lpw.kh .cariw{margin-left:auto!important;margin-right:14px!important}
+body.lpw.kh main,body.lpw.kh .tabK,body.lpw.kh .cariw{margin-left:14px!important;margin-right:auto!important}
 </style>
 <style>
 /* ---------- Tampilan masuk staf ---------- */
@@ -883,7 +883,7 @@ function lpPanel(){
   document.body.insertAdjacentHTML('beforeend',`<div id="lpPanel" class="lp${buka?'':' t'}"><div class="lp-h"><b>Layar pelanggan</b><span><button class="q" onclick="lpBuka()">Buka layar</button><button class="q" onclick="lpKosong()">Kosongkan</button><button class="q" id="lpTog" onclick="lpLipat()">${buka?'Tutup':'Lihat'}</button></span></div><div class="lp-v"><iframe src="display-pelanggan.html?pratinjau=1" title="Pratinjau layar pelanggan" tabindex="-1"></iframe></div></div>`);
   addEventListener('resize',lpUkur);lpUkur();
 }
-// Layar lebar: panel besar di kiri dan daftar pesanan geser ke kanan. Layar sempit: panel kecil melayang.
+// Layar lebar: daftar pesanan di kiri, panel pratinjau besar di kanan. Layar sempit: panel kecil melayang.
 function lpUkur(){
   const p=document.getElementById('lpPanel');if(!p)return;
   const lebar=innerWidth>=1600,buka=!p.classList.contains('t');
