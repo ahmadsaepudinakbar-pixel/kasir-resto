@@ -158,6 +158,7 @@ body.kh .nb{background:#e11d1d;color:#fff;font-weight:800}body.kh .q .nb{backgro
 .mt.lama{background:#f59e0b;color:#000}.mt .ic{margin-right:2px}
 @media(min-width:900px){
  body.kh{padding-left:210px}
+ body.kh .bar{left:210px}
  body.kh #gearK{display:none}
  #khSide{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:210px;background:linear-gradient(180deg,#0f5a2e,#0b4a26 55%,#08381c);border-right:4px solid #f5b400;z-index:6;padding:14px 12px}
  #khSide .lg{height:76px;margin:6px 0 14px}
@@ -378,13 +379,13 @@ function daftar(){
     return `<button class="tab${t===tabAktif?' on':''}" data-t="${esc(t)}" onclick="pilihTab(this.dataset.t)">${esc(t)}${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}</div>`:'';
   const atas=editId?'':(psnAktif||btnPanggil())?`<div class="row" style="margin-bottom:6px">${psnAktif?`<button class="q pgl" onclick="lacak()">Pesanan #${psnAktif.id}: <span class="stl"></span></button>`:'<span></span>'}${btnPanggil()}</div>`:'';
   const editHtml=editId?`<div class="box dtbox"><b>Mengubah pesanan #${esc(editId)}</b><div>Ubah menu atau jumlahnya, lalu tekan Simpan perubahan. Nomor pesanan akan berganti.</div><p style="margin:8px 0 0"><button class="q" onclick="batalUbah()">Batal ubah</button></p></div>`:'';
-  app.innerHTML=editHtml+atas+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>{
+  app.innerHTML=kasirMenuBar()+editHtml+atas+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>{
     const sisa=stok[m.id],habis=sisa===0,top=(m.topping||[]).length>0;
     return `<div class="box item${habis?' habis':''}">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy">`:''}<div class="inf"><b>${esc(m.nama)}</b><div>${rp(m.harga)}</div>
    ${habis?'<div class="lb">Habis</div>':sisa!==undefined&&sisa<=5?`<div class="sisa">Sisa ${sisa} porsi</div>`:''}
    ${habis?'':`<div class="row qt"><button class="q" onclick="ubah(${m.id},-1)">−</button><b>${jumlahId(m.id)}</b><button class="q" onclick="ubah(${m.id},1)">+</button></div>
    <button class="q ops" onclick="opsi(${m.id})">✎ ${top?'Topping & catatan':'Catatan'}</button>`}</div></div>`}).join('')
-   +(kr.length?`<div class="bar"><button onclick="${editId?'simpanUbah(this)':layar==='pelayan'?'inputPesanan()':'tanyaBayar(this)'}">${editId?'Simpan perubahan':layar==='pelayan'?'Lanjut input pesanan':'Kirim pesanan'}, ${rp(total)}</button></div>`:'');
+   +(kr.length?`<div class="bar"><button onclick="${editId?'simpanUbah(this)':pelKasir()?'inputPesanan()':'tanyaBayar(this)'}">${editId?'Simpan perubahan':pelKasir()?'Lanjut input pesanan':'Kirim pesanan'}, ${rp(total)}</button></div>`:'');
   segarStatus();
 }
 function tambah(l){const k=kunciBaris(l),a=kr.find(x=>kunciBaris(x)===k);if(a)a.qty=Math.min(50,a.qty+l.qty);else kr.push(l)}
@@ -433,7 +434,7 @@ function ubahBaris(i,d){
 }
 function tanyaBayar(b){
   if(!kr.length)return;
-  const pel=layar==='pelayan';
+  const pel=pelKasir();
   const ov=document.createElement('div');ov.className='ov';
   const gambar=()=>{
     const H=hitung();
@@ -466,10 +467,10 @@ async function kirim(b,metode='kasir'){
   if(r.error){await muatStok();daftar();return alert('Gagal mengirim: '+r.error.message)}
   const ring=ringkasKr();
   kr=[];
-  if(layar==='pelayan'){
+  if(pelKasir()){
     simpanMetode({id:ambilId(r.data),nama},metode);
     const qr=metode==='qr'&&pg.qris?`<p><b>Total ${rp(total)}</b></p><img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran">`:'';
-    app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${pg.bayar==='dulu'?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.'} Pembayaran: ${metode==='qr'?'QR':'di kasir'}.</p>${qr}<button onclick="pelayan()">Pesanan baru</button> <button class="q" onclick="muatStok().then(daftar)">Tambah pesanan</button></div>`;
+    app.innerHTML=`<div class="box"><h2>Pesanan terkirim</h2><p>${dt?'Drive Thru':'Meja '+esc(meja)}, ${esc(nama)}. ${pg.bayar==='dulu'?'Pesanan masuk ke kasir dan akan diproses dapur setelah dibayar.':'Pesanan masuk ke kasir dan dapur.'} Pembayaran: ${metode==='qr'?'QR':'di kasir'}.</p>${qr}<button onclick="${layar==='kasir'?'muatMenuKasir(true)':'pelayan()'}">Pesanan baru</button> <button class="q" onclick="muatStok().then(daftar)">Tambah pesanan</button>${layar==='kasir'?`<button class="q" onclick="gantiTab('belum')">Lihat di Belum Bayar</button>`:''}</div>`;
     return;
   }
   psnAktif={id:ambilId(r.data),metode,nama,t:Date.now(),st:pg.bayar==='dulu'?'bayar':'diterima',...ring};
@@ -619,7 +620,7 @@ const ic=(k,z=18)=>`<svg class="ic" viewBox="0 0 24 24" width="${z}" height="${z
 const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers'};
 let cariTeks='';
 const cocokK=o=>!cariTeks||[lokasi(o),o.nama,...(o.items||[]).map(i=>i.nama)].join(' ').toLowerCase().includes(cariTeks);
-function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':'belum',pg=!printer.hidden;document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',!pg&&a.dataset.t===t));document.getElementById('khPeng')?.classList.toggle('on',pg)}
+function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':kTab==='meja'?'meja':kTab==='menu'?'menu':'belum',pg=!printer.hidden;document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',!pg&&a.dataset.t===t));document.getElementById('khPeng')?.classList.toggle('on',pg)}
 function togPengaturan(){printer.hidden=!printer.hidden;khAktif();scrollTo({top:0})}
 function kasirUI(nama){
   document.body.classList.add('kh');
@@ -627,8 +628,8 @@ function kasirUI(nama){
   document.body.insertAdjacentHTML('afterbegin',`<aside id="khSide"><div class="lg i i-logoresto" role="img" aria-label="Kalensari Kasir Resto"></div><nav>
    <a href="#" data-t="belum" onclick="gantiTab('belum');return false">${ic('kasir',22)} Layar Kasir</a>
    <a href="#" data-t="riwayat" onclick="gantiTab('riwayat');return false">${ic('pesanan',22)} Pesanan</a>
-   <a href="admin-resto.html" target="_blank" rel="noopener">${ic('meja',22)} Meja</a>
-   <a href="admin-resto.html" target="_blank" rel="noopener">${ic('dome',22)} Menu</a>
+   <a href="#" data-t="meja" onclick="gantiTab('meja');return false">${ic('meja',22)} Meja</a>
+   <a href="#" data-t="menu" onclick="gantiTab('menu');return false">${ic('dome',22)} Menu</a>
    <a href="#" data-t="laporan" onclick="gantiTab('laporan');return false">${ic('laporan',22)} Laporan</a>
    <a href="#" id="khPeng" onclick="togPengaturan();return false">${ic('gear',22)} Pengaturan</a>
    <a href="#" onclick="bukaAbsen();return false">${ic('clock',22)} Absensi</a></nav>
@@ -746,9 +747,110 @@ async function gantiTab(t){
   kTab=t;printer.hidden=true;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
   document.querySelectorAll('#tabBarK [data-t]').forEach(b=>b.className=b.dataset.t===t?'':'q');
   scrollTo({top:0});
-  if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else await muat();
+  if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else if(t==='meja')await muatMeja();else if(t==='menu')await muatMenuKasir();else await muat();
 }
 function bukaRiwayat(no){riwayatNo=no;gantiTab('riwayat')}
+// ---------- Tab Menu kasir: kasir bisa memesan + menampilkan menu di layar pelanggan ----------
+const pelKasir=()=>layar==='pelayan'||layar==='kasir';
+let lpMenuTimer=null;
+const lpMenuAktif=()=>localStorage.getItem('lp_menu_on')==='1';
+function lpMenuData(){
+  return [...menu].sort((a,b)=>(a.grup||'~').localeCompare(b.grup||'~')||a.id-b.id)
+    .map(m=>({n:m.nama,h:m.harga,g:m.grup||'Lainnya',f:/^https?:/i.test(m.foto||'')?m.foto:'',x:stok[m.id]===0?1:0}));
+}
+async function lpMenuKirim(){
+  if(!lpMenuAktif())return;
+  if(!menu.length){const r=await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id');if(!r.error)menu=r.data}
+  await muatStok();
+  const d=lpMenuData();
+  try{localStorage.setItem('lp_menu',JSON.stringify(d))}catch(e){}
+  LP.kirim({tipe:'menu',menu:d});
+}
+function lpMenuMulai(){clearInterval(lpMenuTimer);if(!lpMenuAktif())return;lpMenuKirim();lpMenuTimer=setInterval(lpMenuKirim,60000)}
+function lpMenuToggle(){
+  if(lpMenuAktif()){localStorage.removeItem('lp_menu_on');localStorage.removeItem('lp_menu');clearInterval(lpMenuTimer);LP.kirim({tipe:'menu_off'})}
+  else{localStorage.setItem('lp_menu_on','1');lpMenuMulai()}
+  daftar();
+}
+function kasirMenuBar(){
+  if(layar!=='kasir')return '';
+  const on=lpMenuAktif();
+  return `<div class="box row" style="align-items:center;gap:10px;flex-wrap:wrap"><span><b>Layar pelanggan:</b> ${on?'<b style="color:#14803f">menu sedang ditampilkan</b>':'menu tidak ditampilkan'}</span><button class="${on?'q':''}" onclick="lpMenuToggle()">${on?'Sembunyikan menu':'Tampilkan menu di layar pelanggan'}</button></div>`;
+}
+async function muatMenuKasir(baru){
+  if(!document.querySelector('.item'))app.innerHTML='<p>Memuat menu…</p>';
+  const r=await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id');
+  if(kTab!=='menu')return;
+  if(r.error){app.innerHTML='<div class="box"><b>Gagal memuat menu.</b><br><small>'+esc(r.error.message)+'</small></div>';return}
+  menu=r.data;
+  await Promise.all([muatBiaya(),muatStok()]);
+  if(kTab!=='menu')return;
+  if(baru){kr=[];tabAktif='';isian={jn:'meja',mj:'',nm:'',pl:''}}
+  editId=null;psnAktif=null;
+  daftar();scrollTo(0,0);
+}
+
+// ---------- Tab Meja: meja terisi / kosong ----------
+const WAKTU_MAKAN=90; // menit: meja dianggap masih terisi setelah pesanan dibuat
+let mejaTimer=null;
+const kosongMeja=()=>{try{return JSON.parse(localStorage.getItem('meja_kosong')||'{}')}catch{return{}}};
+const jmlMeja=()=>Math.max(1,Math.min(100,+localStorage.getItem('jml_meja')||10));
+function aturJmlMeja(){const v=prompt('Jumlah meja di restoran:',jmlMeja());if(v===null)return;const n=Math.round(+v);if(!(n>=1&&n<=100))return alert('Isi angka 1 sampai 100.');localStorage.setItem('jml_meja',n);muatMeja()}
+function kosongkanMeja(k){const m=kosongMeja();m[k]=new Date().toISOString();localStorage.setItem('meja_kosong',JSON.stringify(m));muatMeja()}
+function statusMeja(o){
+  const k=[...new Set((o.items||[]).map(i=>i.kategori))],siap=k.length>0&&k.every(x=>o[x+'_selesai']);
+  if(!o.lunas)return{k:'belum',t:'Belum bayar',u:4};
+  if(o.diambil)return{k:'makan',t:'Sudah diambil / makan',u:1};
+  if(siap)return{k:'siap',t:'Siap diambil',u:3};
+  return{k:'proses',t:'Sedang diproses',u:2};
+}
+async function muatMeja(){
+  clearInterval(mejaTimer);
+  if(!document.getElementById('cssMeja'))document.head.insertAdjacentHTML('beforeend',`<style id="cssMeja">
+.mj-ringkas{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.mj-chip{padding:6px 14px;border-radius:999px;font-weight:700;border:1.5px solid}
+.mj-chip.t{background:#fde8d8;border-color:#f97316;color:#9a3412}.mj-chip.k{background:#e5f5e8;border-color:#16a34a;color:#14532d}
+.mj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.mj-k{border-radius:16px;padding:12px;border:2px solid;display:flex;flex-direction:column;gap:4px;min-height:132px;background:#fff}
+.mj-k.kosong{border-color:#16a34a;background:#eefaf0}.mj-k.isi{border-color:#f97316;background:#fff3e8}
+.mj-k .no{font-size:1.6rem;font-weight:800;line-height:1}.mj-k .no small{font-size:.8rem;font-weight:600;margin-right:4px}
+.mj-k .st{display:inline-block;align-self:flex-start;font-size:.78rem;font-weight:700;padding:2px 10px;border-radius:999px;color:#fff}
+.mj-k.kosong .st{background:#16a34a}.st.belum{background:#dc2626}.st.proses{background:#f97316}.st.siap{background:#0f5a2e}.st.makan{background:#7c6a5d}
+.mj-k .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-k small{color:#5b4b43}
+.mj-k button{margin-top:auto;padding:5px 10px;font-size:.85rem}
+</style>`);
+  if(!document.querySelector('.mj-grid'))app.innerHTML='<p>Memuat…</p>';
+  const dari=new Date(Date.now()-24*3600e3).toISOString();
+  const r=await db.from('pesanan').select('*').gte('dibuat',dari).order('id');
+  if(kTab!=='meja')return;
+  if(r.error){app.innerHTML='<div class="box"><b>Gagal memuat data meja.</b><br><small>'+esc(r.error.message)+'</small></div>';return}
+  const kos=kosongMeja(),now=Date.now(),per={},dtAktif=r.data.filter(o=>o.meja==='DT'&&!o.diambil).length;
+  r.data.filter(o=>o.meja!=='DT').forEach(o=>{const k=String(o.meja).padStart(2,'0');(per[k]=per[k]||[]).push(o)});
+  const maks=Math.max(jmlMeja(),...Object.keys(per).map(x=>+x||0));
+  const hasil=[];let terisi=0;
+  for(let i=1;i<=maks;i++){
+    const k=String(i).padStart(2,'0'),b=kos[k]?new Date(kos[k]).getTime():0;
+    const L=(per[k]||[]).filter(o=>new Date(o.dibuat).getTime()>b);
+    const aktif=L.filter(o=>!o.diambil||now-new Date(o.dibuat).getTime()<WAKTU_MAKAN*60e3);
+    if(aktif.length)terisi++;
+    hasil.push({k,L:aktif});
+  }
+  const kartu=({k,L})=>{
+    if(!L.length)return `<div class="mj-k kosong"><div class="no"><small>Meja</small>${k}</div><span class="st">Kosong</span></div>`;
+    const sts=L.map(statusMeja).sort((a,b)=>b.u-a.u)[0],lama=Math.max(0,Math.round((now-new Date(L[0].dibuat).getTime())/60000));
+    const total=L.reduce((a,o)=>a+(+o.total||0),0),nama=String(L[L.length-1].nama||'').split(' / ')[0];
+    return `<div class="mj-k isi"><div class="no"><small>Meja</small>${k}</div><span class="st ${sts.k}">${sts.t}</span>
+      <div class="nm">${esc(nama)||'-'}</div><small>${L.length} pesanan · ${rp(total)}<br>Terisi ${lama<60?lama+' menit':Math.floor(lama/60)+' jam '+lama%60+' menit'}</small>
+      <button class="q" onclick="kosongkanMeja('${k}')">Kosongkan meja</button></div>`};
+  app.innerHTML=`<div class="mj-ringkas"><span class="mj-chip t">Terisi: ${terisi}</span><span class="mj-chip k">Kosong: ${maks-terisi}</span>
+    ${dtAktif?`<span class="mj-chip" style="background:#fff8e1;border-color:#f5b800">Drive Thru aktif: ${dtAktif}</span>`:''}
+    <button class="q" onclick="aturJmlMeja()">Jumlah meja: ${jmlMeja()}</button>
+    <a href="admin-resto.html" target="_blank" rel="noopener" style="font-size:.9rem">Kelola QR meja</a></div>
+    <div class="mj-grid">${hasil.map(kartu).join('')}</div>
+    <p><small>Meja dianggap terisi jika ada pesanan yang belum diambil, atau pesanan dibuat kurang dari ${WAKTU_MAKAN} menit lalu. Pelanggan yang sudah selesai makan bisa dikosongkan dengan tombol "Kosongkan meja". Halaman diperbarui otomatis tiap 15 detik.</small></p>`;
+  mejaTimer=setInterval(()=>{if(kTab==='meja')muatMeja();else clearInterval(mejaTimer)},15000);
+}
+
 async function muatRiwayat(){
   app.innerHTML='<p>Memuat…</p>';
   const a=new Date();a.setHours(0,0,0,0);
@@ -949,7 +1051,7 @@ async function batal(id){
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
   const u=session?.user;
-  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'')}muat();setInterval(muat,4000);return}
+  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'');lpMenuMulai()}muat();setInterval(muat,4000);return}
   peran(layar);
 }
 
@@ -1093,8 +1195,16 @@ else if(layar==='qr')qr();
 else if(layar==='staf'){judul.textContent='Masuk Staf';pilihPeran()}
 else if(['kasir','makanan','minuman','pelayan','admin'].includes(layar)){judul.textContent=layar==='pelayan'?'Pilih Menu':'Layar '+layar;staf()}
 else if(meja)pelanggan();
-else app.innerHTML=`<div class="box"><h2>Selamat datang</h2><p>Silakan scan QR di meja Anda untuk memesan.</p></div>
-  <div class="tautan"><a href="?layar=staf">Masuk Staf</a><a href="display-antrian.html">Display Antrian</a></div>`;
+else{
+  const go=u=>`location.href='${u}'`;
+  kerangkaStaf(`<h2><span class="i i-orang"></span>Selamat Datang</h2>
+  <p style="text-align:center;margin:0 0 14px;color:#4a2a1a;font-weight:600">Silakan scan QR di meja Anda untuk memesan.</p>
+  <div class="gr">
+   <button class="rl admin" onclick="${go('?layar=staf')}"><span class="i i-rAdmin ic"></span><span class="tx">Masuk Staf</span><span class="cv">›</span></button>
+   <button class="rl makanan" onclick="${go('display-antrian.html')}"><span class="i i-rMakanan ic"></span><span class="tx">Display Antrian</span><span class="cv">›</span></button>
+   <button class="rl pelayan" onclick="${go('display-pelanggan.html')}"><span class="i i-rPelayan ic"></span><span class="tx">Display Pelanggan</span><span class="cv">›</span></button>
+  </div>`);
+}
 </script>
 <script src="tema.js"></script>
 </body>

@@ -38,6 +38,16 @@ body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);overfl
 #fs{position:fixed;right:1vh;bottom:1vh;opacity:0;transition:.2s;border:0;border-radius:99px;padding:1vh 2vh;background:var(--g1);color:#fff;font:inherit;font-size:2vh;cursor:pointer}
 body:hover #fs{opacity:.7}
 body.pv #fs{display:none}
+.mgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2.2vh 1.6vw;padding:2.4vh 3vw 1vh}
+.mk{position:relative;display:flex;flex-direction:column;min-height:0;background:#fff;border:.4vh solid #eadfc0;border-radius:2.2vh;overflow:hidden}
+.mk .ph{flex:1;min-height:0;display:grid;place-items:center;font-size:8vh;background:radial-gradient(circle at 50% 30%,#fffdf6,#f3e9c9)}
+.mk img{flex:1;min-height:0;width:100%;object-fit:cover}
+.mk .tx{padding:1.2vh 1.2vw 1.6vh;text-align:center}
+.mk .nm{font-weight:800;font-size:2.7vh;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.3em}
+.mk .hg{font-weight:800;font-size:3.2vh;color:var(--g2);margin-top:.4vh}
+.mk.hb{opacity:.55}.mk.hb::after{content:'HABIS';position:absolute;top:1.4vh;right:1.2vw;background:#dc2626;color:#fff;font-weight:800;font-size:2.2vh;padding:.4vh 1.2vw;border-radius:99px}
+.mdot{display:flex;justify-content:center;gap:1vh;padding:0 0 1.6vh}.mdot i{width:1.4vh;height:1.4vh;border-radius:50%;background:#d8cba3}.mdot i.on{background:var(--g2)}
+@media(max-aspect-ratio:1/1){.mgrid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}}
 </style></head><body>
 <div id="v"></div><button id="fs" type="button">Layar penuh</button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -47,7 +57,7 @@ const PV=new URLSearchParams(location.search).has('pratinjau');
 if(PV)document.body.classList.add('pv');
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null;
+let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null, MENU=null, MJ='', pgM=0, HALN=0;
 const seen=new Set();
 try{db=supabase.createClient(URL_SB,KEY)}catch(e){}
 
@@ -77,6 +87,15 @@ function render(){
   }else if(S.tipe==='lunas'&&S.o){
     v.innerHTML=`<div class="mid"><div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <h1>Pembayaran Diterima</h1><p>Terima kasih, selamat menikmati!</p><div class="jam">Pesanan #${esc(S.o.id)} · ${rp(S.o.total)} · ${caraTeks(S.cara)}</div></div>`;
+  }else if(MENU&&MENU.length){
+    const PER=8,by=new Map();
+    MENU.forEach(m=>{if(!by.has(m.g))by.set(m.g,[]);by.get(m.g).push(m)});
+    const hal=[];by.forEach((it,g)=>{const n=Math.ceil(it.length/PER);for(let i=0;i<n;i++)hal.push({g,n,i:i+1,items:it.slice(i*PER,i*PER+PER)})});
+    if(pgM>=hal.length)pgM=0;
+    HALN=hal.length;const h=hal[pgM];
+    v.innerHTML=`<div class="bar"><div><b>Menu Resto Kalensari</b><small>${esc(h.g)}${h.n>1?' · '+h.i+'/'+h.n:''}</small></div><span class="logo"></span></div>
+      <div class="mgrid">${h.items.map(m=>`<div class="mk${m.x?' hb':''}">${m.f?`<img src="${esc(m.f)}" alt="">`:'<div class="ph">🍽️</div>'}<div class="tx"><div class="nm">${esc(m.n)}</div><div class="hg">${rp(m.h)}</div></div></div>`).join('')}</div>
+      ${hal.length>1?`<div class="mdot">${hal.map((x,i)=>`<i class="${i===pgM?'on':''}"></i>`).join('')}</div>`:''}`;
   }else{
     v.innerHTML=`<div class="mid"><span class="logo"></span><h1>Selamat Datang</h1><p>Terima kasih telah makan bersama kami</p><div class="jam" id="jm">${jam()}</div></div>`;
   }
@@ -84,6 +103,12 @@ function render(){
 function terapkan(m){
   if(!m||!m.u||seen.has(m.u))return;
   seen.add(m.u);if(seen.size>50)seen.delete(seen.values().next().value);
+  if(m.tipe==='menu'||m.tipe==='menu_off'){
+    const d=m.tipe==='menu'&&m.menu&&m.menu.length?m.menu:null,j=JSON.stringify(d||[]);
+    const ganti=j!==MJ;MJ=j;MENU=d;
+    if(ganti){pgM=0;if(S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}}
+    return;
+  }
   S=m;clearTimeout(timer);
   if(m.tipe==='lunas')timer=setTimeout(()=>{S={tipe:'kosong'};render()},12000);
   if(m.tipe==='pesanan'&&m.cara==='qris'){render();muatQris().then(()=>{if(S===m)render()});return}
@@ -102,7 +127,10 @@ try{
     else if(m.tipe==='lunas'&&umur<12000){S=m;timer=setTimeout(()=>{S={tipe:'kosong'};render()},12000-umur)}
     if(m.u)seen.add(m.u)}
 }catch(e){}
+try{const mm=JSON.parse(localStorage.getItem('lp_menu')||'null');if(mm&&mm.length){MENU=mm;MJ=JSON.stringify(mm)}}catch(e){}
 render();
+// Menu bergantian per halaman (hanya saat tidak sedang menampilkan pesanan / pembayaran)
+setInterval(()=>{if(MENU&&HALN>1&&S.tipe!=='pesanan'&&S.tipe!=='lunas'){pgM++;render()}},9000);
 setInterval(()=>{const j=document.getElementById('jm');if(j)j.textContent=jam()},20000);
 const fs=document.getElementById('fs');
 const penuh=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()};
