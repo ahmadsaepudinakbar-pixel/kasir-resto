@@ -111,6 +111,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <div class="card"><h2><span class="i" data-i="daftar"></span>Pesanan Terbaru</h2><div class="scroll"><table><thead><tr><th>No.</th><th>Pelanggan</th><th>Meja</th><th>Total</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></div>
     </div><div class="card"><h2><span class="i" data-i="jam"></span>Aktivitas Terbaru</h2><div id="acts"></div></div></div>
   </section>
+  <section id="lap" class="left" hidden></section>
   <section id="set" class="left" hidden>
     <div class="dua" data-s="tampilan"><div class="card"><h2>Nama, Logo, dan Tema</h2>
       <label>Nama resto<input id="tNama" maxlength="40" placeholder="Resto Kalensari"></label>
@@ -449,20 +450,21 @@ $('sSimpan').onclick=async()=>{
   if(r.error)return info('Gagal: '+r.error);
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
-$('nav').innerHTML=['Dashboard','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
+$('nav').innerHTML=['Dashboard','Laporan','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${m==='Laporan'?'<span style="width:24px;text-align:center">📊</span>':ic(m.toLowerCase())}${m}</a>`).join('');
 const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
-  $('dash').hidden=!!sub;$('set').hidden=!sub;$('sub').hidden=!sub;
-  $('h1').textContent=sub?SUB[sub]:'Dashboard';
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
+  const lap=sub==='laporan';$('dash').hidden=!!sub;$('lap').hidden=!lap;$('set').hidden=!sub||lap;$('sub').hidden=!sub||lap;
+  $('h1').textContent=lap?'Laporan':sub?SUB[sub]:'Dashboard';
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',lap?a.dataset.m==='Laporan':sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
+  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
   if(a.dataset.m==='Pengaturan')return buka('tampilan');
+  if(a.dataset.m==='Laporan'){$('side').classList.remove('open');return buka('laporan')}
   buka(a.dataset.sub);$('side').classList.remove('open');
 };
 let logoKini='',logoPilih='',latarKini='',latarPilih='';
@@ -544,5 +546,6 @@ $('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};
 mulai();
 </script>
 <script src="tema.js"></script>
+<script src="laporan.js"></script>
 </body>
 </html>
