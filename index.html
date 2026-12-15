@@ -283,6 +283,7 @@ body.dp.mn #dpTabs button,body.dp.mn #dpTabs #dpSegar{color:#fff}
 body.dp.mn #dpTabs button.on{background:linear-gradient(#ffe27a,#f5b800);color:#24150f}
 }
 </style>
+<style>body.resto #judul button[onclick="keluar()"]{right:120px}</style>
 </head>
 <body>
 <header id="judul">Kasir Resto Kalensari</header>
@@ -374,8 +375,8 @@ function ambilId(d){
   if(d&&typeof d==='object')d=d.id??d.buat_pesanan??d.ubah_pesanan??Object.values(d)[0];
   return (d!==null&&d!==undefined&&d!=='')?String(d):'';
 }
-async function simpanMetode(P,m){
-  try{return await db.rpc('atur_metode',{p_id:+P.id,p_meja:meja,p_nama:P.nama,p_metode:m})}catch(e){return{error:e}}
+async function simpanMetode(P,m,mj=meja){
+  try{return await db.rpc('atur_metode',{p_id:+P.id,p_meja:mj,p_nama:P.nama,p_metode:m})}catch(e){return{error:e}}
 }
 // Ringkasan keranjang saat ini (disimpan bersama pesanan aktif untuk rincian & ubah pesanan)
 function ringkasKr(){
@@ -436,8 +437,9 @@ async function mulaiUbah(){
   editId=P.id;
   daftar();scrollTo(0,0);
 }
-async function batalUbah(){editId=null;kr=[];await muatStok();lacak();mulaiPoll()}
+async function batalUbah(){if(plUbah)return plSelesaiUbah();editId=null;kr=[];await muatStok();lacak();mulaiPoll()}
 async function simpanUbah(b){
+  if(plUbah)return plSimpan(b);
   if(!kr.length||mengirim)return;
   mengirim=true;b.disabled=true;
   const items=kr.map(l=>({id:l.id,qty:l.qty,top:l.top,cat:l.cat}));
@@ -492,7 +494,7 @@ function daftar(){
     return `<button class="tab${t===tabAktif?' on':''}" data-t="${esc(t)}" onclick="pilihTab(this.dataset.t)">${esc(t)}${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}</div>`:'';
   const atas=editId?'':(psnAktif||btnPanggil())?`<div class="row" style="margin-bottom:6px">${psnAktif?`<button class="q pgl" onclick="lacak()">Pesanan #${psnAktif.id}: <span class="stl"></span></button>`:'<span></span>'}${btnPanggil()}</div>`:'';
   const editHtml=editId?`<div class="box dtbox"><b>Mengubah pesanan #${esc(editId)}</b><div>Ubah menu atau jumlahnya, lalu tekan Simpan perubahan. Nomor pesanan akan berganti.</div><p style="margin:8px 0 0"><button class="q" onclick="batalUbah()">Batal ubah</button></p></div>`:'';
-  app.innerHTML=kasirMenuBar()+editHtml+atas+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>{
+  app.innerHTML=kasirMenuBar()+(layar==='pelayan'&&!editId?'<button style="width:100%;margin-bottom:10px;padding:14px" onclick="plDaftar()">Pesanan belum dibayar</button>':'')+editHtml+atas+tabHtml+urut.filter(m=>tabs.length<2||gn(m)===tabAktif).map(m=>{
     const sisa=stok[m.id],habis=sisa===0,top=(m.topping||[]).length>0;
     return `<div class="box item${habis?' habis':''}">${m.foto?`<img src="${esc(m.foto)}" alt="" loading="lazy">`:''}<div class="inf"><b>${esc(m.nama)}</b><div>${rp(m.harga)}</div>
    ${habis?'<div class="lb">Habis</div>':sisa!==undefined&&sisa<=5?`<div class="sisa">Sisa ${sisa} porsi</div>`:''}
@@ -1308,6 +1310,74 @@ async function muatPanggilan(){
 }
 async function layani(ms){cek(await db.from('panggilan').update({selesai:true}).eq('meja',ms).eq('selesai',false));muatPanggilan()}
 let isian={jn:'meja',mj:'',nm:'',pl:''};
+// ---------- Pelayan: ubah / ganti pembayaran / batalkan pesanan yang belum dibayar ----------
+let plData=[], plUbah=null;
+const plMetode=o=>o.metode==='qr'?'QR':'Di kasir';
+async function plDaftar(){
+  document.querySelector('.ov.pl')?.remove();
+  const a=new Date();a.setHours(0,0,0,0);
+  const r=await db.from('pesanan').select('*').eq('lunas',false).gte('dibuat',a.toISOString()).order('id');
+  if(r.error)return alert('Gagal memuat pesanan: '+r.error.message);
+  plData=r.data;
+  const ov=document.createElement('div');ov.className='ov pl';
+  ov.innerHTML=`<div class="sheet"><h2>Pesanan belum dibayar</h2>${plData.map(o=>`<div class="box"><b>${esc(lokasi(o))}, ${esc(o.nama)} (#${o.id})</b>
+    ${o.items.map(i=>`<div>${i.qty} × ${esc(i.nama)}</div>`).join('')}
+    <div class="row" style="margin:6px 0"><span>Bayar: <b>${plMetode(o)}</b></span><b>${rp(o.total)}</b></div>
+    <div class="chips"><button onclick="plMulaiUbah(${o.id})">Ubah pesanan</button><button class="q" onclick="plGantiBayar(${o.id})">Ubah pembayaran</button><button class="q" style="color:#b91c1c" onclick="plBatalkan(${o.id})">Batalkan</button></div></div>`).join('')||'<p>Tidak ada pesanan yang belum dibayar.</p>'}
+    <button class="q" style="width:100%" onclick="this.closest('.ov').remove()">Tutup</button></div>`;
+  document.body.append(ov);
+}
+// Cek ulang tepat sebelum bertindak: kasir bisa saja baru menerima pembayaran
+async function plCek(id){
+  const r=await db.from('pesanan').select('*').eq('id',id).maybeSingle();
+  if(r.error){alert(r.error.message);return null}
+  if(!r.data||r.data.lunas){alert('Pesanan #'+id+(r.data?' sudah dibayar.':' sudah tidak ada.'));plDaftar();return null}
+  return r.data;
+}
+async function plMulaiUbah(id){
+  const o=await plCek(id);if(!o)return;
+  if(kr.length&&!confirm('Keranjang yang sedang diisi akan dikosongkan. Lanjutkan?'))return;
+  await muatStok();
+  const isiLama=o.items.map(i=>({m:menu.find(m=>m.id===i.id)||menu.find(m=>m.nama===i.nama),i}));
+  if(isiLama.some(x=>!x.m))return alert('Ada menu di pesanan ini yang sudah tidak aktif. Batalkan lalu buat pesanan baru.');
+  kr=isiLama.map(({m,i})=>({id:m.id,qty:i.qty,top:(i.top||[]).map(t=>t.nama||t),cat:i.cat||''}));
+  kr.forEach(l=>{if(stok[l.id]!==undefined)stok[l.id]+=l.qty});
+  plUbah=o;editId=o.id;tabAktif='';
+  document.querySelector('.ov.pl')?.remove();daftar();scrollTo(0,0);
+}
+async function plSelesaiUbah(){plUbah=null;editId=null;kr=[];await muatStok();daftar()}
+async function plSimpan(b){
+  if(!kr.length||mengirim)return;
+  mengirim=true;b.disabled=true;
+  const o=plUbah, items=kr.map(l=>({id:l.id,qty:l.qty,top:l.top,cat:l.cat}));
+  const r=await db.rpc('ubah_pesanan',{p_id:+o.id,p_meja:o.meja,p_nama:o.nama,p_items:items});
+  mengirim=false;
+  if(r.error){b.disabled=false;return alert('Gagal mengubah pesanan: '+r.error.message)}
+  const baru=ambilId(r.data)||o.id;
+  if(o.metode==='qr')await simpanMetode({id:baru,nama:o.nama},'qr',o.meja);
+  await plSelesaiUbah();
+  toast('Pesanan diubah, nomor #'+baru);plDaftar();
+}
+async function plGantiBayar(id){
+  const o=await plCek(id);if(!o)return;
+  const m=o.metode==='qr'?'kasir':'qr';
+  if(m==='qr'&&!pg.qris)return alert('QR pembayaran belum diatur admin.');
+  if(!confirm('Ganti pembayaran pesanan #'+id+' menjadi '+(m==='qr'?'QR':'di kasir')+'?'))return;
+  const r=await simpanMetode({id,meja:o.meja,nama:o.nama},m,o.meja);
+  if(r.error)return alert('Gagal mengubah pembayaran: '+r.error.message);
+  if(r.data===false)return alert('Pesanan sudah dibayar, metode tidak bisa diubah.');
+  await plDaftar();
+  if(m==='qr')document.querySelector('.ov.pl .sheet')?.insertAdjacentHTML('afterbegin',`<div class="box" style="text-align:center"><b>QR untuk pesanan #${id}, ${rp(o.total)}</b><img class="qris" src="${esc(pg.qris)}" alt="QR pembayaran"></div>`);
+}
+async function plBatalkan(id){
+  const o=await plCek(id);if(!o)return;
+  const al=prompt((o.mulai_masak?'PERHATIAN: pesanan ini sudah mulai dimasak.\n':'')+'Alasan membatalkan pesanan #'+id+' (wajib diisi):');
+  if(al===null)return;
+  if(!al.trim())return alert('Alasan pembatalan harus diisi.');
+  const r=await db.rpc('batalkan_pesanan',{p_id:id,p_alasan:al.trim()});
+  if(r.error)return alert('Gagal membatalkan: '+r.error.message);
+  await muatStok();daftar();toast('Pesanan #'+id+' dibatalkan');plDaftar();
+}
 async function pelayan(){
   document.body.classList.remove('stafbg');document.body.classList.add('resto');
   menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
