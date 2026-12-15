@@ -887,12 +887,12 @@ function lpPanel(){
 function lpUkur(){
   const p=document.getElementById('lpPanel');if(!p)return;
   const lebar=innerWidth>=1600,buka=!p.classList.contains('t');
-  const w=lebar?Math.max(340,Math.min(760,innerWidth-210-980-14-44)):340,iw=w-6;
+  const w=lebar&&buka?Math.max(340,Math.min(760,innerWidth-210-980-14-44)):340,iw=w-6;
   p.style.width=w+'px';
   const v=p.querySelector('.lp-v');v.style.width=iw+'px';v.style.height=Math.round(iw*9/16)+'px';
   p.querySelector('iframe').style.transform='scale('+(iw/1280)+')';
   p.classList.toggle('w',lebar);
-  document.body.classList.toggle('lpw',lebar&&buka);
+  document.body.classList.toggle('lpw',lebar);
 }
 function lpLipat(){const p=document.getElementById('lpPanel'),t=p.classList.toggle('t');
   document.getElementById('lpTog').textContent=t?'Lihat':'Tutup';try{localStorage.setItem('lp_buka',t?'0':'1')}catch(e){}lpUkur()}
