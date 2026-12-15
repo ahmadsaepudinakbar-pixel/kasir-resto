@@ -196,7 +196,9 @@ async function segarkan(){
   const cari=k=>db.from('pesanan').select(k).gte('dibuat',a.toISOString()).order('id',{ascending:false}).limit(100);
   let r=await cari(K+',diambil'),adaKolom=!r.error;
   if(r.error)r=await cari(K);
-  $('err').classList.toggle('on',!!r.error);
+  // Tanpa login staf, RLS membuat hasil kosong tanpa pesan error: tampilkan peringatan, jangan diam saja
+  const sesi=(await db.auth.getSession()).data.session;
+  $('err').classList.toggle('on',!!r.error||(!sesi&&!(r.data||[]).length));
   if(r.error)return;
 
   let list=r.data.filter(o=>!o.diambil);
@@ -205,6 +207,10 @@ async function segarkan(){
   if(!adaKolom)selesai=selesai.slice(0,8);
   const proses=list.filter(o=>!siap(o)).reverse();          // terlama di atas
   selesaiNow=selesai;
+  // Buka dengan ?debug=1 untuk melihat kenapa daftar kosong (tampil di footer hijau)
+  if(location.search.includes('debug')){const f=document.querySelector('footer');
+    f.style.cssText+=';color:#fff;text-align:center;font-size:2vh;line-height:4vh;white-space:nowrap;overflow:hidden';
+    f.textContent='login staf: '+(sesi?'ya':'TIDAK')+' | terbaca hari ini: '+r.data.length+' | belum diambil: '+r.data.filter(o=>!o.diambil).length+' | mode bayar: '+bayar+' | tampil: proses '+proses.length+', selesai '+selesai.length}
 
   // pesanan yang baru selesai sejak pengecekan terakhir
   if(dikenal)selesai.slice().reverse().forEach(o=>{if(!dikenal.has(o.id))antre.push(o)});
