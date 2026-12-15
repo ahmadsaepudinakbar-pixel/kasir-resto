@@ -145,6 +145,7 @@ body.kh .nb{background:#e11d1d;color:#fff;font-weight:800}body.kh .q .nb{backgro
 .mt.lama{background:#f59e0b;color:#000}.mt .ic{margin-right:2px}
 @media(min-width:900px){
  body.kh{padding-left:210px}
+ body.kh #gearK{display:none}
  #khSide{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:210px;background:linear-gradient(180deg,#0f5a2e,#0b4a26 55%,#08381c);border-right:4px solid #f5b400;z-index:6;padding:14px 12px}
  #khSide .lg{height:76px;margin:6px 0 14px}
  #khSide nav{display:flex;flex-direction:column;gap:6px}
@@ -605,7 +606,8 @@ const ic=(k,z=18)=>`<svg class="ic" viewBox="0 0 24 24" width="${z}" height="${z
 const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers'};
 let cariTeks='';
 const cocokK=o=>!cariTeks||[lokasi(o),o.nama,...(o.items||[]).map(i=>i.nama)].join(' ').toLowerCase().includes(cariTeks);
-function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':'belum';document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===t))}
+function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':'belum',pg=!printer.hidden;document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',!pg&&a.dataset.t===t));document.getElementById('khPeng')?.classList.toggle('on',pg)}
+function togPengaturan(){printer.hidden=!printer.hidden;khAktif();scrollTo({top:0})}
 function kasirUI(nama){
   document.body.classList.add('kh');
   judul.innerHTML=`<div class="kh-t">${ic('kasir',40)}<div><b>Layar Kasir</b><small>Kelola pesanan pelanggan restoran</small></div></div><div class="kh-r"><span class="kh-jam" id="khJam"></span><button class="q" onclick="bukaAbsen()">${ic('clock')} Absen</button><button class="q" onclick="keluar()">${ic('user')} ${esc(nama||'Kasir')} · Keluar</button></div>`;
@@ -615,7 +617,7 @@ function kasirUI(nama){
    <a href="admin-resto.html" target="_blank" rel="noopener">${ic('meja',22)} Meja</a>
    <a href="admin-resto.html" target="_blank" rel="noopener">${ic('dome',22)} Menu</a>
    <a href="#" data-t="laporan" onclick="gantiTab('laporan');return false">${ic('laporan',22)} Laporan</a>
-   <a href="#" onclick="printer.hidden=!printer.hidden;scrollTo({top:0});return false">${ic('gear',22)} Pengaturan</a>
+   <a href="#" id="khPeng" onclick="togPengaturan();return false">${ic('gear',22)} Pengaturan</a>
    <a href="#" onclick="bukaAbsen();return false">${ic('clock',22)} Absensi</a></nav>
    <div class="dek" aria-hidden="true"><svg viewBox="0 0 160 150" width="150"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M30 110h100M40 110a40 40 0 0 1 80 0M80 66V54M72 54h16"/></g><path d="M0 150c10-40 30-60 60-70-10 20-10 45-60 70zM160 150c-10-30-25-50-50-60 5 25 5 45 50 60z" fill="#1b7a3a"/></svg></div></aside>`);
   khAktif();
@@ -722,13 +724,13 @@ function tabsKasir(){
   printer.insertAdjacentHTML('beforebegin','<div id="tabBarK" class="tabK">'+TABK.map(([k,n])=>`<button data-t="${k}" class="${k===kTab?'':'q'}">${ic(IKT[k])} ${n}${k==='belum'||k==='siap'?` <i id="n_${k}" class="nb"></i>`:''}</button>`).join('')+'<button class="q" id="refK" title="Muat ulang" aria-label="Muat ulang">'+ic('refresh')+'</button><button class="q" id="gearK" title="Pengaturan printer" aria-label="Pengaturan printer">⚙️</button></div>');
   document.getElementById('tabBarK').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.id==='gearK')return printer.hidden=!printer.hidden;
+    if(b.id==='gearK')return togPengaturan();
     if(b.id==='refK')return gantiTab(kTab);
     gantiTab(b.dataset.t);
   };
 }
 async function gantiTab(t){
-  kTab=t;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
+  kTab=t;printer.hidden=true;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
   document.querySelectorAll('#tabBarK [data-t]').forEach(b=>b.className=b.dataset.t===t?'':'q');
   scrollTo({top:0});
   if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else await muat();
