@@ -573,8 +573,8 @@ async function kirimPrinter(teks){
     status('Terkirim ke printer');return true;
   }catch(e){usb=null;status('Gagal cetak: '+e.message);return false}
 }
-function panelPrinter(){
-  printer.innerHTML=`<div class="box"><b>Printer</b> <select id="md">
+function panelPrinter(el=printer){
+  el.innerHTML=`<div class="box"><b>Printer</b> <select id="md">
     <option value="dialog">Dialog cetak (USB/LAN/WiFi terpasang)</option>
     <option value="usb">USB langsung</option><option value="bt">Bluetooth (BLE)</option>
     <option value="rawbt">RawBT Android (Bluetooth/USB/LAN/WiFi)</option></select>
@@ -622,8 +622,8 @@ const ic=(k,z=18)=>`<svg class="ic" viewBox="0 0 24 24" width="${z}" height="${z
 const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers'};
 let cariTeks='';
 const cocokK=o=>!cariTeks||[lokasi(o),o.nama,...(o.items||[]).map(i=>i.nama)].join(' ').toLowerCase().includes(cariTeks);
-function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':kTab==='meja'?'meja':kTab==='menu'?'menu':'belum',pg=!printer.hidden;document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',!pg&&a.dataset.t===t));document.getElementById('khPeng')?.classList.toggle('on',pg)}
-function togPengaturan(){printer.hidden=!printer.hidden;khAktif();scrollTo({top:0})}
+function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':kTab==='meja'?'meja':kTab==='menu'?'menu':kTab==='pengaturan'?'pengaturan':'belum';document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===t))}
+function togPengaturan(){gantiTab('pengaturan')}
 function kasirUI(nama){
   document.body.classList.add('kh');
   judul.innerHTML=`<div class="kh-t">${ic('kasir',40)}<div><b>Layar Kasir</b><small>Kelola pesanan pelanggan restoran</small></div></div><div class="kh-r"><span class="kh-jam" id="khJam"></span><button class="q" onclick="bukaAbsen()">${ic('clock')} Absen</button><button class="q" onclick="keluar()">${ic('user')} ${esc(nama||'Kasir')} · Keluar</button></div>`;
@@ -633,7 +633,7 @@ function kasirUI(nama){
    <a href="#" data-t="meja" onclick="gantiTab('meja');return false">${ic('meja',22)} Meja</a>
    <a href="#" data-t="menu" onclick="gantiTab('menu');return false">${ic('dome',22)} Menu</a>
    <a href="#" data-t="laporan" onclick="gantiTab('laporan');return false">${ic('laporan',22)} Laporan</a>
-   <a href="#" id="khPeng" onclick="togPengaturan();return false">${ic('gear',22)} Pengaturan</a>
+   <a href="#" id="khPeng" data-t="pengaturan" onclick="gantiTab('pengaturan');return false">${ic('gear',22)} Pengaturan</a>
    <a href="#" onclick="bukaAbsen();return false">${ic('clock',22)} Absensi</a></nav>
    <div class="dek" aria-hidden="true"><svg viewBox="0 0 160 150" width="150"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M30 110h100M40 110a40 40 0 0 1 80 0M80 66V54M72 54h16"/></g><path d="M0 150c10-40 30-60 60-70-10 20-10 45-60 70zM160 150c-10-30-25-50-50-60 5 25 5 45 50 60z" fill="#1b7a3a"/></svg></div></aside>`);
   khAktif();lpPanel();
@@ -690,7 +690,8 @@ async function bukaAbsen(){
   if(!absenOv)return;
   if(r.error)return absenTampil(`<h2>Absensi</h2><p>Belum siap. Jalankan <code>absensi.sql</code> di Supabase (SQL Editor), lalu muat ulang.</p><small>${esc(r.error.message)}</small><p><button class="q" onclick="absenTutup()">Tutup</button></p>`);
   const aktif=r.data.find(x=>!x.pulang&&Date.now()-new Date(x.masuk)<16*36e5);
-  absenTampil(`<h2 style="margin:0 0 6px">Absensi</h2><p style="margin:0 0 10px">${!absenOpsi.aktif?'<b>Absensi sedang dinonaktifkan oleh admin.</b>':aktif?`Anda masuk pukul <b>${jamW(aktif.masuk)}</b>, sudah bekerja ${lamaK(aktif.masuk,Date.now())}.`:'Anda belum absen masuk.'}</p>
+  const umum=!(user.app_metadata&&user.app_metadata.nama);
+  absenTampil(`<h2 style="margin:0 0 6px">Absensi</h2>${umum?`<div class="box dtbox" style="margin:0 0 10px"><b>Anda masuk dengan akun umum "${esc((ROLES[layar]||[layar])[0])}".</b> Absensi dicatat per akun, jadi tidak sama dengan absensi dari akun nama staf Anda di perangkat lain. <button class="q" style="margin-top:6px" onclick="keluar()">Keluar, lalu masuk dengan nama staf</button></div>`:''}<p style="margin:0 0 10px">${!absenOpsi.aktif?'<b>Absensi sedang dinonaktifkan oleh admin.</b>':aktif?`Anda masuk pukul <b>${jamW(aktif.masuk)}</b>, sudah bekerja ${lamaK(aktif.masuk,Date.now())}.`:'Anda belum absen masuk.'}</p>
    ${absenOpsi.aktif?`<button style="width:100%;padding:16px;font-size:1.1rem" onclick="mulaiAbsen('${aktif?'pulang':'masuk'}')">${aktif?'Absen Pulang':'Absen Masuk'}</button>`:''}
    <h3>Riwayat saya</h3>${r.data.map(x=>`<div class="row" style="padding:4px 0;border-bottom:1px solid #f0e4df"><span>${tglW(x.masuk)}</span><span>${jamW(x.masuk)} – ${x.pulang?jamW(x.pulang)+' ('+lamaK(x.masuk,x.pulang)+')':'<b style="color:#b91c1c">belum pulang</b>'}</span></div>`).join('')||'<p>Belum ada riwayat.</p>'}
    <p style="margin:12px 0 0"><button class="q" onclick="absenTutup()">Tutup</button></p>`);
@@ -749,7 +750,7 @@ async function gantiTab(t){
   kTab=t;if(t!=='menu'){lpFokus(null);lpKeranjang(true)}printer.hidden=true;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
   document.querySelectorAll('#tabBarK [data-t]').forEach(b=>b.className=b.dataset.t===t?'':'q');
   scrollTo({top:0});
-  if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else if(t==='meja')await muatMeja();else if(t==='menu')await muatMenuKasir();else await muat();
+  if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else if(t==='meja')await muatMeja();else if(t==='menu')await muatMenuKasir();else if(t==='pengaturan')muatPengaturan();else await muat();
 }
 function bukaRiwayat(no){riwayatNo=no;gantiTab('riwayat')}
 // ---------- Tab Menu kasir: kasir bisa memesan + menampilkan menu di layar pelanggan ----------
@@ -791,12 +792,25 @@ function lpMenuMulai(){clearInterval(lpMenuTimer);if(!lpMenuAktif())return;lpMen
 function lpMenuToggle(){
   if(lpMenuAktif()){localStorage.removeItem('lp_menu_on');localStorage.removeItem('lp_menu');clearInterval(lpMenuTimer);try{localStorage.removeItem('lp_keranjang')}catch(e){}LP.kirim({tipe:'keranjang',o:null});LP.kirim({tipe:'menu_off'})}
   else{localStorage.setItem('lp_menu_on','1');lpMenuMulai()}
-  daftar();
+  if(kTab==='pengaturan')muatPengaturan();else daftar();
 }
 function kasirMenuBar(){
   if(layar!=='kasir')return '';
   const on=lpMenuAktif();
   return `<div class="box row" style="align-items:center;gap:10px;flex-wrap:wrap"><span><b>Layar pelanggan:</b> ${on?'<b style="color:#14803f">menu sedang ditampilkan</b>':'menu tidak ditampilkan'}</span><button class="${on?'q':''}" onclick="lpMenuToggle()">${on?'Sembunyikan menu':'Tampilkan menu di layar pelanggan'}</button></div>`;
+}
+// ---------- Tab Pengaturan kasir (layar sendiri) ----------
+function muatPengaturan(){
+  const on=lpMenuAktif(),pn=document.getElementById('lpPanel'),pv=pn&&!pn.classList.contains('t');
+  app.innerHTML=`<div class="box"><h3 style="margin-top:0">Printer</h3><div id="pgPrinter"></div></div>
+   <div class="box"><h3 style="margin-top:0">Layar pelanggan</h3>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span>Menu di layar pelanggan: ${on?'<b style="color:#14803f">sedang ditampilkan</b>':'<b>tidak ditampilkan</b>'}</span><button class="${on?'q':''}" onclick="lpMenuToggle()">${on?'Sembunyikan menu':'Tampilkan menu'}</button></div>
+    <p style="margin:10px 0 6px;display:flex;gap:8px;flex-wrap:wrap"><button class="q" onclick="lpBuka('p')">Buka layar pelanggan</button><button class="q" onclick="lpBuka('a')">Buka display antrian</button></p>
+    <small>Menu, kategori yang dipilih, dan item di keranjang ikut tampil realtime saat menu ditampilkan.</small></div>
+   <div class="box"><h3 style="margin-top:0">Pratinjau layar</h3>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span>Pratinjau di sisi kanan: <b>${pv?'terbuka':'tertutup'}</b></span><button class="q" onclick="lpLipat();muatPengaturan()">${pv?'Tutup pratinjau':'Buka pratinjau'}</button></div></div>`;
+  panelPrinter(document.getElementById('pgPrinter'));
+  scrollTo(0,0);
 }
 async function muatMenuKasir(baru){
   if(!document.querySelector('.item'))app.innerHTML='<p>Memuat menu…</p>';
@@ -1045,7 +1059,7 @@ function lpUkur(){
 }
 function lpLipat(){const p=document.getElementById('lpPanel'),t=p.classList.toggle('t');
   document.getElementById('lpTog').textContent=t?'Lihat':'Tutup';try{localStorage.setItem('lp_buka',t?'0':'1')}catch(e){}lpUkur()}
-function lpBuka(){const a=document.getElementById('lpPanel').dataset.tab==='a';LP.init();
+function lpBuka(k){const a=k?k==='a':document.getElementById('lpPanel').dataset.tab==='a';LP.init();
   window.open(a?'display-antrian.html':'display-pelanggan.html',a?'layarAntrian':'layarPelanggan','popup,width=1280,height=720')}
 function tanyaTerima(o,cara){
   return new Promise(ya=>{
@@ -1078,7 +1092,7 @@ async function batal(id){
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
   const u=session?.user;
-  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'');lpMenuMulai()}muat();setInterval(muat,4000);return}
+  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();if(layar!=='kasir')panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'');lpMenuMulai()}muat();setInterval(muat,4000);return}
   peran(layar);
 }
 
