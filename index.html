@@ -608,14 +608,15 @@ const cocokK=o=>!cariTeks||[lokasi(o),o.nama,...(o.items||[]).map(i=>i.nama)].jo
 function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':'belum';document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===t))}
 function kasirUI(nama){
   document.body.classList.add('kh');
-  judul.innerHTML=`<div class="kh-t">${ic('kasir',40)}<div><b>Layar Kasir</b><small>Kelola pesanan pelanggan restoran</small></div></div><div class="kh-r"><span class="kh-jam" id="khJam"></span><button class="q" onclick="keluar()">${ic('user')} ${esc(nama||'Kasir')} · Keluar</button></div>`;
+  judul.innerHTML=`<div class="kh-t">${ic('kasir',40)}<div><b>Layar Kasir</b><small>Kelola pesanan pelanggan restoran</small></div></div><div class="kh-r"><span class="kh-jam" id="khJam"></span><button class="q" onclick="bukaAbsen()">${ic('clock')} Absen</button><button class="q" onclick="keluar()">${ic('user')} ${esc(nama||'Kasir')} · Keluar</button></div>`;
   document.body.insertAdjacentHTML('afterbegin',`<aside id="khSide"><div class="lg i i-logoresto" role="img" aria-label="Kalensari Kasir Resto"></div><nav>
    <a href="#" data-t="belum" onclick="gantiTab('belum');return false">${ic('kasir',22)} Layar Kasir</a>
    <a href="#" data-t="riwayat" onclick="gantiTab('riwayat');return false">${ic('pesanan',22)} Pesanan</a>
    <a href="admin-resto.html" target="_blank" rel="noopener">${ic('meja',22)} Meja</a>
    <a href="admin-resto.html" target="_blank" rel="noopener">${ic('dome',22)} Menu</a>
    <a href="#" data-t="laporan" onclick="gantiTab('laporan');return false">${ic('laporan',22)} Laporan</a>
-   <a href="#" onclick="printer.hidden=!printer.hidden;scrollTo({top:0});return false">${ic('gear',22)} Pengaturan</a></nav>
+   <a href="#" onclick="printer.hidden=!printer.hidden;scrollTo({top:0});return false">${ic('gear',22)} Pengaturan</a>
+   <a href="#" onclick="bukaAbsen();return false">${ic('clock',22)} Absensi</a></nav>
    <div class="dek" aria-hidden="true"><svg viewBox="0 0 160 150" width="150"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M30 110h100M40 110a40 40 0 0 1 80 0M80 66V54M72 54h16"/></g><path d="M0 150c10-40 30-60 60-70-10 20-10 45-60 70zM160 150c-10-30-25-50-50-60 5 25 5 45 50 60z" fill="#1b7a3a"/></svg></div></aside>`);
   khAktif();
   const jam=()=>{const d=new Date(),o={timeZone:'Asia/Jakarta'};document.getElementById('khJam').textContent=d.toLocaleDateString('id-ID',{...o,weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('id-ID',{...o,hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':')+' WIB'};
@@ -648,6 +649,70 @@ async function muatLaporan(){
   html+='<h3>Riwayat shift saya</h3>'+(sat(sh.error,'tahap1.sql')||(sh.data.length?sh.data.map(x=>{const sel=+x.selisih;return `<div class="box"><div class="row"><b>${tglK(x.waktu)}</b><span style="color:${sel===0?'#14532d':'#b91c1c'};font-weight:700">${sel===0?'Uang pas':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</span></div><div class="row"><span>${x.jumlah} pesanan</span><span>Tunai ${rp(+x.tunai)} · QRIS ${rp(+x.qris)}</span></div>${+x.belum_bayar>0?`<div class="row"><small>Serah terima ke shift berikutnya</small><small>${x.belum_bayar} pesanan · ${rp(+x.belum_bayar_total)}</small></div>`:''}${x.catatan?`<small>Catatan: ${esc(x.catatan)}</small>`:''}</div>`}).join(''):'<p>Belum ada shift yang ditutup.</p>'));
   html+='<h3>Pesanan yang saya batalkan</h3>'+(sat(bt.error,'laporan-kasir.sql')||(bt.data.length?bt.data.map(x=>{const d=x.data||{};return `<div class="box"><div class="row"><span><b>#${esc(d.id)}</b> ${esc(lokasi(d))}, ${esc(d.nama)}</span><b>${rp(d.total||0)}</b></div><div class="row"><small>${tglK(x.waktu)}</small><small>Alasan: ${esc(x.alasan||'tidak dicatat')}</small></div></div>`}).join(''):'<p>Belum ada pesanan yang dibatalkan.</p>'));
   app.innerHTML=html;
+}
+const jarakM=(a,b,c,d)=>{const r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,h))))};
+const jamW=d=>new Date(d).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
+const tglW=d=>new Date(d).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'short',day:'numeric',month:'short'});
+const lamaK=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);return Math.floor(m/60)+' j '+m%60+' m'};
+let absenOv=null,absenStream=null,absenOpsi={aktif:true,selfie:true,lokasi:true};
+function absenStop(){absenStream?.getTracks().forEach(t=>t.stop());absenStream=null}
+function absenTutup(){absenStop();absenOv?.remove();absenOv=null}
+function absenTampil(h){if(absenOv)absenOv.querySelector('.sheet').innerHTML=h}
+function absenGagal(msg,jenis){absenStop();absenTampil(`<h2>Absen belum berhasil</h2><p style="color:#b91c1c;font-weight:700">${esc(msg)}</p><button onclick="mulaiAbsen('${jenis}')">Coba lagi</button> <button class="q" onclick="absenTutup()">Tutup</button>`)}
+async function bukaAbsen(){
+  absenTutup();
+  absenOv=document.createElement('div');absenOv.className='ov';absenOv.style.alignItems='center';
+  absenOv.innerHTML='<div class="sheet" style="max-width:460px;border-radius:18px;margin:14px"></div>';
+  absenOv.onclick=e=>{if(e.target===absenOv)absenTutup()};document.body.append(absenOv);
+  absenTampil('<p>Memuat…</p>');
+  const {data:{user}}=await db.auth.getUser();
+  const r=await db.from('absensi').select('*').eq('oleh_id',user.id).order('masuk',{ascending:false}).limit(10);
+  const op=await db.rpc('info_opsi_absen');
+  if(!op.error)absenOpsi=(Array.isArray(op.data)?op.data[0]:op.data)||absenOpsi;
+  if(!absenOv)return;
+  if(r.error)return absenTampil(`<h2>Absensi</h2><p>Belum siap. Jalankan <code>absensi.sql</code> di Supabase (SQL Editor), lalu muat ulang.</p><small>${esc(r.error.message)}</small><p><button class="q" onclick="absenTutup()">Tutup</button></p>`);
+  const aktif=r.data.find(x=>!x.pulang&&Date.now()-new Date(x.masuk)<16*36e5);
+  absenTampil(`<h2 style="margin:0 0 6px">Absensi</h2><p style="margin:0 0 10px">${!absenOpsi.aktif?'<b>Absensi sedang dinonaktifkan oleh admin.</b>':aktif?`Anda masuk pukul <b>${jamW(aktif.masuk)}</b>, sudah bekerja ${lamaK(aktif.masuk,Date.now())}.`:'Anda belum absen masuk.'}</p>
+   ${absenOpsi.aktif?`<button style="width:100%;padding:16px;font-size:1.1rem" onclick="mulaiAbsen('${aktif?'pulang':'masuk'}')">${aktif?'Absen Pulang':'Absen Masuk'}</button>`:''}
+   <h3>Riwayat saya</h3>${r.data.map(x=>`<div class="row" style="padding:4px 0;border-bottom:1px solid #f0e4df"><span>${tglW(x.masuk)}</span><span>${jamW(x.masuk)} – ${x.pulang?jamW(x.pulang)+' ('+lamaK(x.masuk,x.pulang)+')':'<b style="color:#b91c1c">belum pulang</b>'}</span></div>`).join('')||'<p>Belum ada riwayat.</p>'}
+   <p style="margin:12px 0 0"><button class="q" onclick="absenTutup()">Tutup</button></p>`);
+}
+async function mulaiAbsen(jenis){
+  window._abFoto=null;let lat=null,lng=null,j=null;
+  if(absenOpsi.lokasi){
+    absenTampil('<h2>Mengambil lokasi…</h2><p>Izinkan akses lokasi bila diminta.</p>');
+    let pos;
+    try{pos=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0}):no(new Error('x')))}
+    catch(e){return absenGagal('Lokasi tidak bisa diambil. Izinkan akses lokasi di peramban lalu coba lagi.',jenis)}
+    lat=pos.coords.latitude;lng=pos.coords.longitude;
+    const il=await db.rpc('info_lokasi_absen'),L=Array.isArray(il.data)?il.data[0]:il.data;
+    if(il.error||!L)return absenGagal('Lokasi resto belum diatur admin. Minta admin mengaturnya di Pengaturan > Absensi.',jenis);
+    j=jarakM(lat,lng,L.lat,L.lng);
+    if(j>L.radius)return absenGagal(`Anda berjarak sekitar ${j} m dari resto. Absen hanya bisa dalam radius ${L.radius} m.`,jenis);
+  }
+  if(!absenOpsi.selfie)return absenTampil(`<h2 style="margin:0 0 6px">Kirim absen ${jenis}?</h2>${j!==null?`<p>Lokasi sesuai (${j} m dari resto).</p>`:''}<p style="margin:8px 0"><button style="width:100%;padding:14px" onclick="kirimAbsen('${jenis}',${lat},${lng})">Kirim absen</button></p><button class="q" onclick="absenTutup()">Batal</button>`);
+  absenTampil(`<h2 style="margin:0 0 6px">Foto selfie</h2><video id="abV" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;transform:scaleX(-1)"></video><p style="margin:6px 0">${j!==null?`Lokasi sesuai (${j} m dari resto). `:''}Hadapkan wajah ke kamera.</p><button id="abF" style="width:100%" disabled>Ambil foto</button> <button class="q" onclick="bukaAbsen()">Batal</button>`);
+  try{absenStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false})}
+  catch(e){return absenGagal('Kamera tidak bisa dibuka. Izinkan akses kamera di peramban lalu coba lagi.',jenis)}
+  const v=document.getElementById('abV');if(!v)return absenStop();
+  v.srcObject=absenStream;const f=document.getElementById('abF');f.disabled=false;
+  f.onclick=()=>{
+    const c=document.createElement('canvas'),w=Math.min(480,v.videoWidth||480);c.width=w;c.height=Math.round(w*(v.videoHeight||360)/(v.videoWidth||480));
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);absenStop();
+    c.toBlob(b=>{window._abFoto=b;absenTampil(`<h2 style="margin:0 0 6px">Kirim absen ${jenis}?</h2><img src="${c.toDataURL('image/jpeg',.7)}" alt="Foto selfie" style="width:100%;border-radius:12px"><p style="margin:8px 0"><button style="width:100%;padding:14px" onclick="kirimAbsen('${jenis}',${lat},${lng})">Kirim absen</button></p><button class="q" onclick="mulaiAbsen('${jenis}')">Ulangi foto</button> <button class="q" onclick="absenTutup()">Batal</button>`)},'image/jpeg',.7);
+  };
+}
+async function kirimAbsen(jenis,lat,lng){
+  absenTampil('<h2>Mengirim absen…</h2>');
+  let path=null;
+  if(absenOpsi.selfie){
+    const {data:{user}}=await db.auth.getUser();path=`${user.id}/${Date.now()}-${jenis}.jpg`;
+    const up=await db.storage.from('absensi').upload(path,window._abFoto,{contentType:'image/jpeg'});
+    if(up.error)return absenGagal('Foto gagal diunggah: '+up.error.message,jenis);
+  }
+  const r=await db.rpc('absen',{p_jenis:jenis,p_lat:lat,p_lng:lng,p_foto:path});
+  if(r.error)return absenGagal(r.error.message,jenis);
+  absenTampil(`<h2>Absen ${jenis} tercatat ✓</h2><p>Pukul <b>${jamW(Date.now())} WIB</b>.</p><button onclick="bukaAbsen()">Selesai</button>`);
 }
 const TABK=[['belum','Belum Bayar'],['siap','Siap Diambil'],['riwayat','Riwayat'],['tutup','Tutup Kasir']];
 const caraK=o=>(o.cara_bayar||(o.metode==='qr'?'qris':'tunai'))==='qris'?'QRIS':'Tunai';
@@ -812,7 +877,7 @@ async function batal(id){
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
   const u=session?.user;
-  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'')}muat();setInterval(muat,4000);return}
+  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();panelPrinter();if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'')}muat();setInterval(muat,4000);return}
   peran(layar);
 }
 

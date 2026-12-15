@@ -171,6 +171,24 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute">Biaya yang aktif otomatis ditambahkan ke total saat pelanggan checkout.</p>
     </div>
     <div class="card" data-s="biaya"><h2>Daftar Biaya Tambahan</h2><div id="biayas">Memuat…</div></div>
+    <div class="card" data-s="absensi"><h2>Pengaturan Absensi</h2>
+      <label>Absensi staf (lewat akun dan sandi masing-masing)<select id="abAktif"><option value="ya">Aktif</option><option value="tidak">Mati</option></select></label>
+      <label>Wajib selfie<select id="abSelfie"><option value="ya">Aktif</option><option value="tidak">Mati</option></select></label>
+      <label>Cek lokasi (harus di dalam radius resto)<select id="abCekLok"><option value="ya">Aktif</option><option value="tidak">Mati</option></select></label>
+      <p class="mute">Absensi mati = tombol Absen tidak bisa dipakai staf. Selfie atau lokasi mati = langkah itu dilewati dan tidak dicatat.</p>
+      <button class="pill ok" id="abOpsiSimpan">Simpan</button><p id="abOpsiErr" role="alert" style="margin-top:8px"></p>
+    </div>
+    <div class="card" data-s="absensi"><h2>Lokasi Resto untuk Absensi</h2>
+      <p class="mute" id="abLok">Memuat…</p>
+      <label>Radius absen (meter)<input id="abRad" type="number" min="20" max="2000" value="100"></label>
+      <button class="pill ok" id="abSet">Jadikan lokasi saya sekarang sebagai lokasi resto</button><p id="abErr" role="alert" style="margin-top:8px"></p>
+      <p class="mute">Buka halaman ini dari perangkat yang sedang berada di resto, lalu tekan tombol di atas.</p>
+    </div>
+    <div class="card" data-s="absensi"><h2>Rekap Absensi</h2>
+      <label>Bulan<input id="abBln" type="month"></label>
+      <div id="abTot"></div>
+      <div class="scroll"><table><thead><tr><th>Tgl</th><th>Nama</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th>Jarak</th><th>Foto</th></tr></thead><tbody id="abRows"></tbody></table></div>
+    </div>
     <div class="card" data-s="printer"><h2>Cetak Otomatis</h2>
       <label>Kasir<select id="co_kasir"><option value="tidak">Mati</option><option value="ya">Aktif</option></select></label>
       <label>Dapur Makanan<select id="co_makanan"><option value="tidak">Mati</option><option value="ya">Aktif</option></select></label>
@@ -451,7 +469,41 @@ $('sSimpan').onclick=async()=>{
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
 $('nav').innerHTML=['Dashboard','Laporan','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${m==='Laporan'?'<span style="width:24px;text-align:center">📊</span>':ic(m.toLowerCase())}${m}</a>`).join('');
-const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer'};
+const wkt=d=>new Date(d).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
+const lamaA=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);return Math.floor(m/60)+' j '+m%60+' m'};
+async function muatAbsensi(){
+  const op=await db.rpc('info_opsi_absen'),O=Array.isArray(op.data)?op.data[0]:op.data;
+  if(O){$('abAktif').value=O.aktif?'ya':'tidak';$('abSelfie').value=O.selfie?'ya':'tidak';$('abCekLok').value=O.lokasi?'ya':'tidak'}
+  else if(op.error)$('abOpsiErr').textContent='Belum siap: jalankan absensi-opsi.sql di Supabase (SQL Editor).';
+  $('abOpsiSimpan').onclick=async()=>{const r=await db.rpc('atur_opsi_absen',{p_aktif:$('abAktif').value==='ya',p_selfie:$('abSelfie').value==='ya',p_lokasi:$('abCekLok').value==='ya'});$('abOpsiErr').textContent=r.error?r.error.message:'Tersimpan'};
+  const il=await db.rpc('info_lokasi_absen'),L=Array.isArray(il.data)?il.data[0]:il.data;
+  $('abLok').textContent=il.error?'Belum siap: jalankan absensi.sql di Supabase (SQL Editor).':L?`Lokasi resto tersimpan (${(+L.lat).toFixed(5)}, ${(+L.lng).toFixed(5)}), radius ${L.radius} m.`:'Lokasi resto belum diatur. Staf belum bisa absen sebelum ini diatur.';
+  if(L)$('abRad').value=L.radius;
+  if(!$('abBln').value)$('abBln').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
+  $('abBln').onchange=rekapAbsen;
+  $('abSet').onclick=()=>{$('abErr').textContent='Mengambil lokasi…';navigator.geolocation.getCurrentPosition(async p=>{
+    const r=await db.rpc('atur_lokasi_absen',{p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_radius:+$('abRad').value||100});
+    $('abErr').textContent=r.error?r.error.message:'Tersimpan (akurasi GPS ±'+Math.round(p.coords.accuracy)+' m)';if(!r.error)muatAbsensi()},
+    e=>$('abErr').textContent='Lokasi tidak bisa diambil: '+e.message,{enableHighAccuracy:true,timeout:20000})};
+  rekapAbsen();
+}
+async function rekapAbsen(){
+  const [y,m]=$('abBln').value.split('-').map(Number),a=new Date(Date.UTC(y,m-1,1)-7*36e5).toISOString(),z=new Date(Date.UTC(y,m,1)-7*36e5).toISOString();
+  const r=await db.from('absensi').select('*').gte('masuk',a).lt('masuk',z).order('masuk',{ascending:false});
+  if(r.error){$('abTot').textContent='';$('abRows').innerHTML=`<tr><td colspan="7">${esc(r.error.message)}</td></tr>`;return}
+  const tot={};r.data.forEach(x=>{if(x.pulang){const k=x.nama||'-';tot[k]=(tot[k]||0)+(new Date(x.pulang)-new Date(x.masuk))/6e4}});
+  $('abTot').innerHTML=Object.entries(tot).map(([k,v])=>`<p><b>${esc(k)}</b>: ${Math.floor(v/60)} jam ${Math.round(v%60)} menit</p>`).join('')||'<p class="mute">Belum ada absensi bulan ini.</p>';
+  $('abRows').innerHTML=r.data.map(x=>{const tg=new Date(x.masuk).toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
+    return `<tr><td>${new Date(x.masuk).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short'})}</td><td>${esc(x.nama||'-')} <small class="mute">${esc(x.peran||'')}</small></td><td>${wkt(x.masuk)}</td><td>${x.pulang?wkt(x.pulang):`<button class="pill" onclick="koreksiPulang(${x.id},'${tg}')">Koreksi</button>`}</td><td>${x.pulang?lamaA(x.masuk,x.pulang):'-'}</td><td>${x.jarak_masuk??'-'} m</td><td><button class="pill" onclick="fotoAbsen('${esc(x.foto_masuk)}')">Masuk</button>${x.foto_pulang?` <button class="pill" onclick="fotoAbsen('${esc(x.foto_pulang)}')">Pulang</button>`:''}</td></tr>`}).join('');
+}
+async function fotoAbsen(path){const r=await db.storage.from('absensi').createSignedUrl(path,120);if(r.error)return alert(r.error.message);window.open(r.data.signedUrl,'_blank')}
+async function koreksiPulang(id,tgl){
+  const j=prompt('Jam pulang (format JJ:MM, WIB, hari yang sama)','17:00');if(!j)return;
+  if(!/^\d{1,2}:\d{2}$/.test(j))return alert('Format jam harus JJ:MM');
+  const r=await db.rpc('koreksi_pulang',{p_id:id,p_pulang:`${tgl}T${j.padStart(5,'0')}:00+07:00`});
+  if(r.error)return alert(r.error.message);rekapAbsen();
+}
+const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer',absensi:'Absensi'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -459,7 +511,7 @@ function buka(sub){
   $('h1').textContent=lap?'Laporan':sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',lap?a.dataset.m==='Laporan':sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(!sub)dashboard();
+  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi')muatAbsensi();else if(!sub)dashboard();
 }
 $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
