@@ -48,6 +48,14 @@ body.pv #fs{display:none}
 .mk.hb{opacity:.55}.mk.hb::after{content:'HABIS';position:absolute;top:1.4vh;right:1.2vw;background:#dc2626;color:#fff;font-weight:800;font-size:2.2vh;padding:.4vh 1.2vw;border-radius:99px}
 .mdot{display:flex;justify-content:center;gap:1vh;padding:0 0 1.6vh}.mdot i{width:1.4vh;height:1.4vh;border-radius:50%;background:#d8cba3}.mdot i.on{background:var(--g2)}
 @media(max-aspect-ratio:1/1){.mgrid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:1.7fr 1fr;gap:2vw;padding:0 3vw 1vh 0}
+.lft{display:flex;flex-direction:column;min-height:0;min-width:0}
+.split .mgrid{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
+.cartc{display:flex;flex-direction:column;min-height:0;margin:2.4vh 0 1.6vh;background:#fff;border:.4vh solid #eadfc0;border-radius:2.2vh;padding:1.4vh 1.6vw;overflow:hidden}
+.cartc .ch{font-weight:800;font-size:3.4vh;color:var(--g1);padding-bottom:1vh;border-bottom:.3vh solid var(--em);margin-bottom:.6vh}
+.cartc .list{flex:1;min-height:0;overflow:hidden}
+.cartc .tot{margin-top:1vh;padding:1.2vh 1vw;border-radius:1.8vh}.cartc .tot small{font-size:2.6vh}.cartc .tot b{font-size:5.6vh}
+@media(max-aspect-ratio:1/1){.split{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr;padding:0 3vw 1vh;gap:0}.split .lft .mgrid{padding-left:0;padding-right:0}.cartc{margin:0 0 1vh}}
 </style></head><body>
 <div id="v"></div><button id="fs" type="button">Layar penuh</button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -57,7 +65,7 @@ const PV=new URLSearchParams(location.search).has('pratinjau');
 if(PV)document.body.classList.add('pv');
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null, MENU=null, MJ='', pgM=0, HALN=0, FOK=null;
+let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null, MENU=null, MJ='', pgM=0, HALN=0, FOK=null, KR=null, LV='';
 const seen=new Set();
 try{db=supabase.createClient(URL_SB,KEY)}catch(e){}
 
@@ -72,11 +80,18 @@ const lokasi=o=>o.meja==='DT'?'Drive Thru':'Meja '+String(o.meja).padStart(2,'0'
 
 function render(){
   const v=document.getElementById('v');
-  v.style.animation='none';void v.offsetWidth;v.style.animation='';
-  if(S.tipe==='pesanan'&&S.o){
-    const o=S.o,n=(o.items||[]).length+(o.biaya||[]).length,fz=n<=6?3.4:n<=9?2.9:n<=12?2.4:2.0;
-    const baris=(o.items||[]).map(i=>`<div class="r"><span class="q">${i.qty} ×</span><span class="n">${esc(i.nama)}${i.top&&i.top.length?`<small>+ ${esc(i.top.join(', '))}</small>`:''}${i.cat?`<small>Catatan: ${esc(i.cat)}</small>`:''}</span><span class="h">${rp(i.qty*i.harga)}</span></div>`).join('')
+  const anim=k=>{if(LV!==k){LV=k;v.style.animation='none';void v.offsetWidth;v.style.animation=''}};
+  const rows=o=>(o.items||[]).map(i=>`<div class="r"><span class="q">${i.qty} ×</span><span class="n">${esc(i.nama)}${i.top&&i.top.length?`<small>+ ${esc(i.top.join(', '))}</small>`:''}${i.cat?`<small>Catatan: ${esc(i.cat)}</small>`:''}</span><span class="h">${rp(i.qty*i.harga)}</span></div>`).join('')
       +(o.biaya||[]).map(b=>`<div class="r"><span class="q"></span><span class="n">${esc(b.nama)}</span><span class="h">${rp(b.jumlah)}</span></div>`).join('');
+  // Keranjang kasir (belum dikirim): tampil bertahap, item terbaru paling bawah
+  const kartuK=()=>{const k=KR,all=k.items||[],MAXR=12,items=all.length>MAXR?all.slice(-MAXR):all,
+      n=items.length+(k.biaya||[]).length,fz=n<=5?3:n<=8?2.5:n<=11?2.1:1.8,
+      lebih=all.length>items.length?`<div class="r"><span class="n"><small>… ${all.length-items.length} item sebelumnya</small></span></div>`:'';
+    return `<div class="cartc"><div class="ch">Pesanan Anda</div><div class="list" style="--fz:${fz}vh">${lebih}${rows({items,biaya:k.biaya})}</div><div class="tot"><small>Total</small><b>${rp(k.total)}</b></div></div>`};
+  if(S.tipe==='pesanan'&&S.o){
+    anim('pesanan'+S.o.id);
+    const o=S.o,n=(o.items||[]).length+(o.biaya||[]).length,fz=n<=6?3.4:n<=9?2.9:n<=12?2.4:2.0;
+    const baris=rows(o);
     const qr=S.cara==='qris';
     const bayar=qr
       ?`<div class="cr">Pembayaran QRIS</div>${qris?`<img src="${esc(qris)}" alt="QR pembayaran"><div>Scan QR di atas, lalu tunjukkan bukti bayar ke kasir</div>`:'<div>Silakan lakukan pembayaran QRIS di kasir</div>'}`
@@ -85,6 +100,7 @@ function render(){
       <div class="main"><div class="card"><div class="list" style="--fz:${fz}vh">${baris}</div></div>
       <div class="side"><div class="tot"><small>Total Pembayaran</small><b>${rp(o.total)}</b></div><div class="card pay">${bayar}</div></div></div>`;
   }else if(S.tipe==='lunas'&&S.o){
+    anim('lunas');
     v.innerHTML=`<div class="mid"><div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <h1>Pembayaran Diterima</h1><p>Terima kasih, selamat menikmati!</p><div class="jam">Pesanan #${esc(S.o.id)} · ${rp(S.o.total)} · ${caraTeks(S.cara)}</div></div>`;
   }else if(MENU&&MENU.length){
@@ -94,16 +110,30 @@ function render(){
     if(FOK&&by.has(FOK)){const hf=hal.filter(x=>x.g===FOK);hal.length=0;hf.forEach(x=>hal.push(x))}
     if(pgM>=hal.length)pgM=0;
     HALN=hal.length;const h=hal[pgM];
-    v.innerHTML=`<div class="bar"><div><b>Menu Resto Kalensari</b><small>${esc(h.g)}${h.n>1?' · '+h.i+'/'+h.n:''}</small></div><span class="logo"></span></div>
-      <div class="mgrid">${h.items.map(m=>`<div class="mk${m.x?' hb':''}">${m.f?`<img src="${esc(m.f)}" alt="">`:'<div class="ph">🍽️</div>'}<div class="tx"><div class="nm">${esc(m.n)}</div><div class="hg">${rp(m.h)}</div></div></div>`).join('')}</div>
+    anim(KR?'menuk':'menu');
+    const grid=`<div class="mgrid">${h.items.map(m=>`<div class="mk${m.x?' hb':''}">${m.f?`<img src="${esc(m.f)}" alt="">`:'<div class="ph">🍽️</div>'}<div class="tx"><div class="nm">${esc(m.n)}</div><div class="hg">${rp(m.h)}</div></div></div>`).join('')}</div>
       ${hal.length>1?`<div class="mdot">${hal.map((x,i)=>`<i class="${i===pgM?'on':''}"></i>`).join('')}</div>`:''}`;
+    v.innerHTML=`<div class="bar"><div><b>Menu Resto Kalensari</b><small>${esc(h.g)}${h.n>1?' · '+h.i+'/'+h.n:''}</small></div><span class="logo"></span></div>
+      ${KR?`<div class="split"><div class="lft">${grid}</div>${kartuK()}</div>`:grid}`;
+  }else if(KR){
+    anim('keranjang');
+    const k=KR,n=(k.items||[]).length+(k.biaya||[]).length,fz=n<=6?3.4:n<=9?2.9:n<=12?2.4:2.0;
+    v.innerHTML=`<div class="bar"><div><b>Pesanan Anda</b><small>Sedang dicatat kasir</small></div><span class="logo"></span></div>
+      <div class="main"><div class="card"><div class="list" style="--fz:${fz}vh">${rows(k)}</div></div>
+      <div class="side"><div class="tot"><small>Total</small><b>${rp(k.total)}</b></div></div></div>`;
   }else{
+    anim('selamat');
     v.innerHTML=`<div class="mid"><span class="logo"></span><h1>Selamat Datang</h1><p>Terima kasih telah makan bersama kami</p><div class="jam" id="jm">${jam()}</div></div>`;
   }
 }
 function terapkan(m){
   if(!m||!m.u||seen.has(m.u))return;
   seen.add(m.u);if(seen.size>50)seen.delete(seen.values().next().value);
+  if(m.tipe==='keranjang'){
+    KR=m.o&&m.o.items&&m.o.items.length?m.o:null;
+    if(S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}
+    return;
+  }
   if(m.tipe==='menu_tab'){
     if((m.g||null)!==FOK){FOK=m.g||null;pgM=0;if(MENU&&S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}}
     return;
@@ -115,6 +145,7 @@ function terapkan(m){
     if(ganti){pgM=0;if(S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}}
     return;
   }
+  if(m.tipe==='pesanan'||m.tipe==='lunas')KR=null;
   S=m;clearTimeout(timer);
   if(m.tipe==='lunas')timer=setTimeout(()=>{S={tipe:'kosong'};render()},12000);
   if(m.tipe==='pesanan'&&m.cara==='qris'){render();muatQris().then(()=>{if(S===m)render()});return}
@@ -134,6 +165,7 @@ try{
     if(m.u)seen.add(m.u)}
 }catch(e){}
 try{FOK=localStorage.getItem('lp_menu_g')||null}catch(e){}
+try{const k=JSON.parse(localStorage.getItem('lp_keranjang')||'null');KR=k&&k.items&&k.items.length?k:null}catch(e){}
 try{const mm=JSON.parse(localStorage.getItem('lp_menu')||'null');if(mm&&mm.length){MENU=mm;MJ=JSON.stringify(mm)}}catch(e){}
 render();
 // Menu bergantian per halaman (hanya saat tidak sedang menampilkan pesanan / pembayaran)
