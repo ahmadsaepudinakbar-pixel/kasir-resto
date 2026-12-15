@@ -69,15 +69,14 @@ body.resto .box.kv{border:3px solid var(--em);border-radius:22px;background:#fff
 
 /* Pratinjau layar pelanggan di Layar Kasir (sisi kanan, daftar pesanan di kiri) */
 .lp{position:fixed;right:10px;bottom:10px;width:340px;background:#fff;border:3px solid #f5b400;border-radius:14px;box-shadow:0 6px 18px #0004;z-index:9;overflow:hidden}
-.lp.w{top:186px;bottom:auto}
-.lp-h{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:#0b4a26;color:#fff;font-size:.85rem}
-.lp-h span{display:flex;gap:4px}.lp-h button{padding:4px 10px;font-size:.78rem;border-radius:8px;min-width:0}
+.lp.w{bottom:auto}
+.lp-h,.lp-sh{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 8px;background:#0b4a26;color:#fff;font-size:.85rem}
+.lp-h button,.lp-sh button{padding:4px 10px;font-size:.78rem;border-radius:8px;min-width:0}
+.lp-sh{background:#14803f;font-size:.8rem}.lp-sh span{display:flex;gap:4px}
+.lp-s+.lp-s{border-top:3px solid #f5b400}
 .lp-v{position:relative;background:#000;overflow:hidden}
 .lp-v iframe{width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;display:block}
-.lp.t .lp-v{display:none}
-.lp-h{flex-wrap:wrap}.lp-tabs{display:flex;gap:4px}
-.lp-tabs button{opacity:.75}.lp-tabs button.on{background:#f5b400;color:#24150f;opacity:1}
-.lp-ttl{display:none}.lp.t .lp-ttl{display:inline}.lp.t .lp-tabs,.lp.t .lp-act .x{display:none}
+.lp.t .lp-s{display:none}
 body.lpw.kh main,body.lpw.kh .tabK,body.lpw.kh .cariw{margin-left:14px!important;margin-right:auto!important}
 </style>
 <style>
@@ -375,6 +374,7 @@ function daftar(){
   const urut=[...menu].sort((a,b)=>(a.grup||'~').localeCompare(b.grup||'~')||a.id-b.id);
   const tabs=[...new Set(urut.map(gn))];
   if(!tabs.includes(tabAktif))tabAktif=tabs[0];
+  if(layar==='kasir')lpFokus(tabs.length>1?tabAktif:null);
   const tabHtml=tabs.length>1?`<div class="tabs">${tabs.map(t=>{
     const n=kr.filter(l=>gn(mn(l.id))===t).reduce((a,l)=>a+l.qty,0);
     return `<button class="tab${t===tabAktif?' on':''}" data-t="${esc(t)}" onclick="pilihTab(this.dataset.t)">${esc(t)}${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}</div>`:'';
@@ -745,7 +745,7 @@ function tabsKasir(){
   };
 }
 async function gantiTab(t){
-  kTab=t;printer.hidden=true;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
+  kTab=t;if(t!=='menu')lpFokus(null);printer.hidden=true;if(typeof khAktif==='function'&&document.getElementById('khSide'))khAktif();
   document.querySelectorAll('#tabBarK [data-t]').forEach(b=>b.className=b.dataset.t===t?'':'q');
   scrollTo({top:0});
   if(t==='laporan')await muatLaporan();else if(t==='riwayat')await muatRiwayat();else if(t==='tutup')await muatTutup();else if(t==='meja')await muatMeja();else if(t==='menu')await muatMenuKasir();else await muat();
@@ -765,7 +765,15 @@ async function lpMenuKirim(){
   await muatStok();
   const d=lpMenuData();
   try{localStorage.setItem('lp_menu',JSON.stringify(d))}catch(e){}
-  LP.kirim({tipe:'menu',menu:d});
+  LP.kirim({tipe:'menu',menu:d,g:lpFok||null});
+}
+// Sinkron realtime: kategori yang dipilih kasir di tab Menu langsung tampil di layar pelanggan
+let lpFok=null;
+function lpFokus(g,paksa){
+  g=g||null;const ganti=g!==lpFok;lpFok=g;
+  if(!lpMenuAktif()||(!ganti&&!paksa))return;
+  try{localStorage.setItem('lp_menu_g',g||'')}catch(e){}
+  LP.kirim({tipe:'menu_tab',g});
 }
 function lpMenuMulai(){clearInterval(lpMenuTimer);if(!lpMenuAktif())return;lpMenuKirim();lpMenuTimer=setInterval(lpMenuKirim,60000)}
 function lpMenuToggle(){
@@ -971,7 +979,7 @@ const LP={ch:null,rt:null,ok:0,
     try{this.ch=new BroadcastChannel('layar-pelanggan')}catch(e){}
     try{this.rt=db.channel('layar-pelanggan');this.rt.subscribe()}catch(e){}},
   kirim(m){this.init();m.t=Date.now();m.u=m.t+'-'+Math.random().toString(36).slice(2);
-    try{localStorage.setItem('lp_state',JSON.stringify(m))}catch(e){}
+    if(m.tipe!=='menu_tab')try{localStorage.setItem('lp_state',JSON.stringify(m))}catch(e){}
     try{this.ch&&this.ch.postMessage(m)}catch(e){}
     try{const r=this.rt&&this.rt.send({type:'broadcast',event:'lp',payload:m});r&&r.catch&&r.catch(()=>{})}catch(e){}}};
 let lpId=null;
@@ -983,44 +991,46 @@ function lpTampil(id,cara){const o=data.find(x=>x.id===id);if(!o)return;lpId=id;
 function lpLunas(o,cara){if(!o)return;lpId=null;LP.kirim({tipe:'lunas',cara,o:{id:o.id,total:o.total}})}
 function lpKosong(id){if(id&&id!==lpId)return;lpId=null;LP.kirim({tipe:'kosong'})}
 const LPSRC={p:'display-pelanggan.html?pratinjau=1',a:'display-antrian.html'};
+// Panel pratinjau: dua layar ditumpuk, atas = layar pelanggan, bawah = display antrian
 function lpPanel(){
   if(document.getElementById('lpPanel'))return;
-  let b=null,k=null;try{b=localStorage.getItem('lp_buka');k=localStorage.getItem('lp_tab')}catch(e){}
+  let b=null;try{b=localStorage.getItem('lp_buka')}catch(e){}
   const buka=b===null?innerWidth>=1600:b==='1';
-  document.body.insertAdjacentHTML('beforeend',`<div id="lpPanel" class="lp${buka?'':' t'}" data-tab="p"><div class="lp-h"><b class="lp-ttl">Pratinjau layar</b><span class="lp-tabs"><button class="q" data-k="p" onclick="lpTab('p')">Layar pelanggan</button><button class="q" data-k="a" onclick="lpTab('a')">Display antrian</button></span><span class="lp-act"><button class="q x" onclick="lpBuka()">Buka layar</button><button class="q x" id="lpKos" onclick="lpKosong()">Kosongkan</button><button class="q" id="lpTog" onclick="lpLipat()">${buka?'Tutup':'Lihat'}</button></span></div><div class="lp-v"></div></div>`);
-  addEventListener('resize',lpUkur);
-  lpTab(k==='a'?'a':'p');
-}
-// Ganti tampilan pratinjau: layar pelanggan atau display antrian (iframe dibuat saat pertama dibuka)
-function lpTab(k){
-  const p=document.getElementById('lpPanel'),v=p.querySelector('.lp-v');
-  p.dataset.tab=k;try{localStorage.setItem('lp_tab',k)}catch(e){}
-  p.querySelectorAll('.lp-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.k===k));
-  document.getElementById('lpKos').style.display=k==='p'?'':'none';
-  if(!v.querySelector('iframe[data-k="'+k+'"]')){
+  document.body.insertAdjacentHTML('beforeend',`<div id="lpPanel" class="lp${buka?'':' t'}"><div class="lp-h"><b>Pratinjau layar</b><button class="q" id="lpTog" onclick="lpLipat()">${buka?'Tutup':'Lihat'}</button></div>
+   <div class="lp-s"><div class="lp-sh"><b>Layar pelanggan</b><span><button class="q" onclick="lpBuka('p')">Buka layar</button><button class="q" id="lpKos" onclick="lpKosong()">Kosongkan</button></span></div><div class="lp-v" data-k="p"></div></div>
+   <div class="lp-s"><div class="lp-sh"><b>Display antrian</b><span><button class="q" onclick="lpBuka('a')">Buka layar</button></span></div><div class="lp-v" data-k="a"></div></div></div>`);
+  ['p','a'].forEach(k=>{
     const f=document.createElement('iframe');f.dataset.k=k;f.src=LPSRC[k];f.title='Pratinjau';f.tabIndex=-1;
     // tombol "Aktifkan suara" milik display antrian tidak perlu muncul di pratinjau
     if(k==='a')f.onload=()=>{try{const d=f.contentDocument,st=d.createElement('style');st.textContent='#aktif{display:none!important}';d.head.append(st)}catch(e){}};
-    v.append(f);
-  }
-  v.querySelectorAll('iframe').forEach(f=>f.style.display=f.dataset.k===k?'block':'none');
+    document.querySelector('#lpPanel .lp-v[data-k="'+k+'"]').append(f);
+  });
+  addEventListener('resize',lpUkur);addEventListener('scroll',lpUkur,{passive:true});
   lpUkur();
 }
-// Layar lebar: daftar pesanan di kiri, panel pratinjau besar di kanan. Layar sempit: panel kecil melayang.
+// Layar lebar: panel menempel di kanan atas (tepat di bawah judul), dua pratinjau dibagi rata ke bawah.
+// Layar sempit: panel kecil melayang di kanan bawah.
 function lpUkur(){
   const p=document.getElementById('lpPanel');if(!p)return;
   const lebar=innerWidth>=1600,buka=!p.classList.contains('t');
-  const w=lebar&&buka?Math.max(340,Math.min(760,innerWidth-210-980-14-44)):340,iw=w-6;
-  p.style.width=w+'px';
-  const v=p.querySelector('.lp-v');v.style.width=iw+'px';v.style.height=Math.round(iw*9/16)+'px';
-  v.querySelectorAll('iframe').forEach(f=>f.style.transform='scale('+(iw/1280)+')');
+  const j=document.getElementById('judul'),top=lebar?Math.max(0,Math.round(j?j.getBoundingClientRect().bottom:80))+8:0;
+  let iw=294;
+  if(lebar&&buka){
+    const bars=p.querySelector('.lp-h').offsetHeight+2*p.querySelector('.lp-sh').offsetHeight+6+6;
+    const ih=Math.floor((innerHeight-top-10-bars)/2);
+    iw=Math.max(294,Math.min(Math.max(340,Math.min(760,innerWidth-210-980-14-44))-6,Math.floor(ih*16/9)));
+  }
+  p.style.width=(buka?iw+6:340)+'px';
+  p.querySelectorAll('.lp-v').forEach(v=>{v.style.width=iw+'px';v.style.height=Math.round(iw*9/16)+'px';
+    const f=v.querySelector('iframe');if(f)f.style.transform='scale('+(iw/1280)+')'});
   p.classList.toggle('w',lebar);
+  if(lebar)p.style.setProperty('top',top+'px','important');else p.style.removeProperty('top');
   document.body.classList.toggle('lpw',lebar);
 }
 function lpLipat(){const p=document.getElementById('lpPanel'),t=p.classList.toggle('t');
   document.getElementById('lpTog').textContent=t?'Lihat':'Tutup';try{localStorage.setItem('lp_buka',t?'0':'1')}catch(e){}lpUkur()}
-function lpBuka(){const a=document.getElementById('lpPanel').dataset.tab==='a';LP.init();
-  window.open(a?'display-antrian.html':'display-pelanggan.html',a?'layarAntrian':'layarPelanggan','popup,width=1280,height=720')}
+function lpBuka(k){LP.init();
+  window.open(k==='a'?'display-antrian.html':'display-pelanggan.html',k==='a'?'layarAntrian':'layarPelanggan','popup,width=1280,height=720')}
 function tanyaTerima(o,cara){
   return new Promise(ya=>{
     const tn=cara==='tunai',ov=document.createElement('div');ov.className='ov';ov.style.alignItems='center';

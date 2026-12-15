@@ -57,7 +57,7 @@ const PV=new URLSearchParams(location.search).has('pratinjau');
 if(PV)document.body.classList.add('pv');
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null, MENU=null, MJ='', pgM=0, HALN=0;
+let S={tipe:'kosong'}, timer=null, qris='', qT=0, db=null, MENU=null, MJ='', pgM=0, HALN=0, FOK=null;
 const seen=new Set();
 try{db=supabase.createClient(URL_SB,KEY)}catch(e){}
 
@@ -91,6 +91,7 @@ function render(){
     const PER=8,by=new Map();
     MENU.forEach(m=>{if(!by.has(m.g))by.set(m.g,[]);by.get(m.g).push(m)});
     const hal=[];by.forEach((it,g)=>{const n=Math.ceil(it.length/PER);for(let i=0;i<n;i++)hal.push({g,n,i:i+1,items:it.slice(i*PER,i*PER+PER)})});
+    if(FOK&&by.has(FOK)){const hf=hal.filter(x=>x.g===FOK);hal.length=0;hf.forEach(x=>hal.push(x))}
     if(pgM>=hal.length)pgM=0;
     HALN=hal.length;const h=hal[pgM];
     v.innerHTML=`<div class="bar"><div><b>Menu Resto Kalensari</b><small>${esc(h.g)}${h.n>1?' · '+h.i+'/'+h.n:''}</small></div><span class="logo"></span></div>
@@ -103,9 +104,14 @@ function render(){
 function terapkan(m){
   if(!m||!m.u||seen.has(m.u))return;
   seen.add(m.u);if(seen.size>50)seen.delete(seen.values().next().value);
+  if(m.tipe==='menu_tab'){
+    if((m.g||null)!==FOK){FOK=m.g||null;pgM=0;if(MENU&&S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}}
+    return;
+  }
   if(m.tipe==='menu'||m.tipe==='menu_off'){
     const d=m.tipe==='menu'&&m.menu&&m.menu.length?m.menu:null,j=JSON.stringify(d||[]);
-    const ganti=j!==MJ;MJ=j;MENU=d;
+    const gb=FOK;if(m.tipe==='menu'&&'g' in m)FOK=m.g||null;
+    const ganti=j!==MJ||FOK!==gb;MJ=j;MENU=d;
     if(ganti){pgM=0;if(S.tipe!=='pesanan'&&S.tipe!=='lunas'){S={tipe:'kosong'};render()}}
     return;
   }
@@ -127,6 +133,7 @@ try{
     else if(m.tipe==='lunas'&&umur<12000){S=m;timer=setTimeout(()=>{S={tipe:'kosong'};render()},12000-umur)}
     if(m.u)seen.add(m.u)}
 }catch(e){}
+try{FOK=localStorage.getItem('lp_menu_g')||null}catch(e){}
 try{const mm=JSON.parse(localStorage.getItem('lp_menu')||'null');if(mm&&mm.length){MENU=mm;MJ=JSON.stringify(mm)}}catch(e){}
 render();
 // Menu bergantian per halaman (hanya saat tidak sedang menampilkan pesanan / pembayaran)
