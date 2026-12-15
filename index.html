@@ -65,6 +65,14 @@ body.resto .box.kv{border:3px solid var(--em);border-radius:22px;background:#fff
 .fld{display:block;margin:8px 0}.fld input{display:block;width:100%;margin-top:4px}
 #struk{display:none}
 @media print{body>*{display:none!important}#struk{display:block!important;width:48mm;font:12px monospace;color:#000;white-space:pre-wrap}@page{margin:2mm}}
+
+/* Pratinjau layar pelanggan di Layar Kasir */
+.lp{position:fixed;right:10px;bottom:10px;width:340px;background:#fff;border:3px solid #f5b400;border-radius:14px;box-shadow:0 6px 18px #0004;z-index:9;overflow:hidden}
+.lp-h{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:#0b4a26;color:#fff;font-size:.8rem}
+.lp-h span{display:flex;gap:4px}.lp-h button{padding:4px 8px;font-size:.75rem;border-radius:8px;min-width:0}
+.lp-v{width:334px;height:188px;position:relative;background:#000;overflow:hidden}
+.lp-v iframe{width:1280px;height:720px;border:0;transform:scale(.2609);transform-origin:0 0;pointer-events:none}
+.lp.t .lp-v{display:none}
 </style>
 <style>
 /* ---------- Tampilan masuk staf ---------- */
@@ -601,7 +609,7 @@ function tandaiCari(){
 }
 // ---------- Kasir: tab Belum Bayar / Siap Diambil / Riwayat / Tutup Kasir ----------
 let kTab='belum', nSiap=0, riwayat=[], riwayatNo=0, shiftAkhir=null, batasShift=null;
-const PIK={receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',dome:'M3 17h18M5 17a7 7 0 0 1 14 0M12 6V4M10 4h4',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',refresh:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',cash:'M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v4M18 10v4',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-4M14 18h2',printer:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',x:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6',check:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',pesanan:'M7 3v7a2 2 0 0 0 2 2v9M7 3v7M11 3v7M17 3c-2 2-2 6 0 8v10',meja:'M4 9h16M6 9v11M18 9v11M5 9l1-4h12l1 4',laporan:'M5 20V10M12 20V4M19 20v-7',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',kasir:'M6 4h12v5H6zM4 9h16v10H4zM8 13h2M12 13h2M16 13h.01'};
+const PIK={monitor:'M3 4h18v12H3zM8 20h8M12 16v4',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',dome:'M3 17h18M5 17a7 7 0 0 1 14 0M12 6V4M10 4h4',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',refresh:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',cash:'M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v4M18 10v4',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-4M14 18h2',printer:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',x:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6',check:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',pesanan:'M7 3v7a2 2 0 0 0 2 2v9M7 3v7M11 3v7M17 3c-2 2-2 6 0 8v10',meja:'M4 9h16M6 9v11M18 9v11M5 9l1-4h12l1 4',laporan:'M5 20V10M12 20V4M19 20v-7',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',kasir:'M6 4h12v5H6zM4 9h16v10H4zM8 13h2M12 13h2M16 13h.01'};
 const ic=(k,z=18)=>`<svg class="ic" viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PIK[k]}"/></svg>`;
 const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers'};
 let cariTeks='';
@@ -620,7 +628,7 @@ function kasirUI(nama){
    <a href="#" id="khPeng" onclick="togPengaturan();return false">${ic('gear',22)} Pengaturan</a>
    <a href="#" onclick="bukaAbsen();return false">${ic('clock',22)} Absensi</a></nav>
    <div class="dek" aria-hidden="true"><svg viewBox="0 0 160 150" width="150"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M30 110h100M40 110a40 40 0 0 1 80 0M80 66V54M72 54h16"/></g><path d="M0 150c10-40 30-60 60-70-10 20-10 45-60 70zM160 150c-10-30-25-50-50-60 5 25 5 45 50 60z" fill="#1b7a3a"/></svg></div></aside>`);
-  khAktif();
+  khAktif();lpPanel();
   const jam=()=>{const d=new Date(),o={timeZone:'Asia/Jakarta'};document.getElementById('khJam').textContent=d.toLocaleDateString('id-ID',{...o,weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('id-ID',{...o,hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':')+' WIB'};
   jam();setInterval(jam,30000);
 }
@@ -631,7 +639,7 @@ const kartuKasir=o=>{const qr=o.metode==='qr',dt=o.meja==='DT',lama=batasShift&&
    <div class="ok-i">${isi(o).map(i=>`<div class="row"><span>${i.qty} × ${esc(i.nama)}${i.top?.length?`<small>+ ${esc(i.top.map(t=>t.nama).join(', '))}</small>`:''}${i.cat?`<small><b>Catatan: ${esc(i.cat)}</b></small>`:''}</span><span>${rp(i.qty*i.harga)}</span></div>`).join('')}${(o.biaya||[]).map(b=>`<div class="row"><span>${esc(b.nama)}</span><span>${rp(b.jumlah)}</span></div>`).join('')}</div>
    <div class="ok-t">Total<b>${rp(o.total)}</b></div>
    <p class="ok-p">Pilihan pelanggan: <b>${qr?'QRIS':'Tunai'}</b> &nbsp;|&nbsp; Terima pembayaran:</p>
-   <div class="ok-a"><button class="tn" onclick="bayar(${o.id},'tunai')">${ic('cash')} Tunai</button><button class="qs" onclick="bayar(${o.id},'qris')">${ic('qr')} QRIS</button><button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">${ic('printer')} Cetak</button><button class="bt" onclick="batal(${o.id})">${ic('x')} Batalkan</button></div></div></div>`};
+   <div class="ok-a"><button class="tn" onclick="bayar(${o.id},'tunai')">${ic('cash')} Tunai</button><button class="qs" onclick="bayar(${o.id},'qris')">${ic('qr')} QRIS</button><button class="q" onclick="cetak(data.find(x=>x.id===${o.id}))">${ic('printer')} Cetak</button><button class="q" onclick="lpTampil(${o.id})">${ic('monitor')} Tampilkan</button><button class="bt" onclick="batal(${o.id})">${ic('x')} Batalkan</button></div></div></div>`};
 const tglK=d=>new Date(d).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
 async function muatLaporan(){
   app.innerHTML='<p>Memuat…</p>';
@@ -849,6 +857,32 @@ async function muat(){
 async function ambil(id){cek(await db.from('pesanan').update({diambil:true}).eq('id',id));muat()}
 async function mulaiMasak(id){cek(await db.from('pesanan').update({mulai_masak:new Date().toISOString()}).eq('id',id));muat()}
 async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
+// ===== Layar pelanggan: display yang menghadap pelanggan =====
+const LP={ch:null,rt:null,ok:0,
+  init(){if(this.ok)return;this.ok=1;
+    try{this.ch=new BroadcastChannel('layar-pelanggan')}catch(e){}
+    try{this.rt=db.channel('layar-pelanggan');this.rt.subscribe()}catch(e){}},
+  kirim(m){this.init();m.t=Date.now();m.u=m.t+'-'+Math.random().toString(36).slice(2);
+    try{localStorage.setItem('lp_state',JSON.stringify(m))}catch(e){}
+    try{this.ch&&this.ch.postMessage(m)}catch(e){}
+    try{const r=this.rt&&this.rt.send({type:'broadcast',event:'lp',payload:m});r&&r.catch&&r.catch(()=>{})}catch(e){}}};
+let lpId=null;
+const lpData=o=>({id:o.id,meja:o.meja,nama:o.nama,total:o.total,
+  biaya:(o.biaya||[]).map(b=>({nama:b.nama,jumlah:b.jumlah})),
+  items:(o.items||[]).map(i=>({qty:i.qty,nama:i.nama,harga:i.harga,top:(i.top||[]).map(t=>t.nama),cat:i.cat||''}))});
+function lpTampil(id,cara){const o=data.find(x=>x.id===id);if(!o)return;lpId=id;
+  LP.kirim({tipe:'pesanan',cara:cara||(o.metode==='qr'?'qris':'tunai'),o:lpData(o)})}
+function lpLunas(o,cara){if(!o)return;lpId=null;LP.kirim({tipe:'lunas',cara,o:{id:o.id,total:o.total}})}
+function lpKosong(id){if(id&&id!==lpId)return;lpId=null;LP.kirim({tipe:'kosong'})}
+function lpPanel(){
+  if(document.getElementById('lpPanel'))return;
+  let b=null;try{b=localStorage.getItem('lp_buka')}catch(e){}
+  const buka=b===null?innerWidth>=1600:b==='1';
+  document.body.insertAdjacentHTML('beforeend',`<div id="lpPanel" class="lp${buka?'':' t'}"><div class="lp-h"><b>Layar pelanggan</b><span><button class="q" onclick="lpBuka()">Buka layar</button><button class="q" onclick="lpKosong()">Kosongkan</button><button class="q" id="lpTog" onclick="lpLipat()">${buka?'Tutup':'Lihat'}</button></span></div><div class="lp-v"><iframe src="display-pelanggan.html?pratinjau=1" title="Pratinjau layar pelanggan" tabindex="-1"></iframe></div></div>`);
+}
+function lpLipat(){const p=document.getElementById('lpPanel'),t=p.classList.toggle('t');
+  document.getElementById('lpTog').textContent=t?'Lihat':'Tutup';try{localStorage.setItem('lp_buka',t?'0':'1')}catch(e){}}
+function lpBuka(){LP.init();window.open('display-pelanggan.html','layarPelanggan','popup,width=1280,height=720')}
 function tanyaTerima(o,cara){
   return new Promise(ya=>{
     const tn=cara==='tunai',ov=document.createElement('div');ov.className='ov';ov.style.alignItems='center';
@@ -860,11 +894,12 @@ function tanyaTerima(o,cara){
   });
 }
 async function bayar(id,cara){const o=data.find(x=>x.id===id);
+  lpTampil(id,cara);
   if(!await tanyaTerima(o,cara))return;
   let r=await db.from('pesanan').update({lunas:true,cara_bayar:cara}).eq('id',id);
   // database lama belum punya kolom cara_bayar: tetap catat lunas, beri tahu kasir
   if(r.error&&/cara_bayar/.test(r.error.message)){r=await db.from('pesanan').update({lunas:true}).eq('id',id);alert('Lunas tersimpan, tapi cara bayar belum bisa dicatat. Jalankan tahap1.sql di Supabase.')}
-  cek(r);strukAkhir=o;if(pg.cetak_kasir==='ya')cetak(o,'struk');muat()}
+  cek(r);lpLunas(o,cara);strukAkhir=o;if(pg.cetak_kasir==='ya')cetak(o,'struk');muat()}
 // Kotak ini tetap ada untuk mencetak struk manual atau mengulang
 let strukAkhir=null;
 function tutupStruk(){strukAkhir=null;muat()}
@@ -874,7 +909,7 @@ async function batal(id){
   if(!al.trim())return alert('Alasan pembatalan harus diisi.');
   let r=await db.rpc('batalkan_pesanan',{p_id:id,p_alasan:al.trim()});
   if(r.error&&/batalkan_pesanan|function/i.test(r.error.message))r=await db.from('pesanan').delete().eq('id',id);
-  cek(r);muat();
+  cek(r);lpKosong(id);muat();
 }
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
