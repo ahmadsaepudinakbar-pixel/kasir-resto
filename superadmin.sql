@@ -11,7 +11,7 @@ alter table public.super_admin enable row level security; -- tanpa policy: tidak
 
 -- GANTI email di bawah dengan Gmail Anda (harus sudah pernah masuk dengan Google)
 insert into public.super_admin
-  select id from auth.users where email = 'GANTI@gmail.com'
+  select id from auth.users where email = 'ahmadsaepudinakbar@gmail.com'
   on conflict do nothing;
 
 create or replace function public.sa_cek() returns void
