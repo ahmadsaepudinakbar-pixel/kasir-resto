@@ -1093,6 +1093,7 @@ async function muatTutup(){
    <div class="box"><h3 style="margin-top:0">Hitung uang di laci</h3>
     <label class="fld">Uang tunai di laci sekarang (Rp)<input id="uLaci" type="number" inputmode="numeric" min="0" placeholder="0"></label>
     <label class="fld">Modal awal laci, bila ada (Rp)<input id="uModal" type="number" inputmode="numeric" min="0" value="0"></label>
+    <label class="fld">Modal awal shift berikutnya (Rp)<input id="uNext" type="number" inputmode="numeric" min="0" placeholder="kosong = sama dengan modal awal"></label>
     <label class="fld">Pengeluaran dari laci, bila ada (Rp)<input id="uKeluar" type="number" inputmode="numeric" min="0" value="0"></label>
     <label class="fld">Keterangan pengeluaran<input id="uKet" maxlength="120" placeholder="contoh: es batu, gas"></label>
     <label class="fld">Catatan (boleh kosong)<input id="uCat" maxlength="200"></label>
@@ -1112,9 +1113,11 @@ async function muatTutup(){
     const m=+modal.value||0, cat=document.getElementById('uCat').value.trim();
     const k=+keluarL.value||0, ket=document.getElementById('uKet').value.trim();
     if(k<0)return alert('Pengeluaran tidak boleh minus.');
+    const nx=document.getElementById('uNext').value, mn=nx===''?m:+nx;
+    if(mn<0||mn>+laci.value)return alert('Modal shift berikutnya tidak boleh minus atau melebihi uang di laci.');
     if(k>0&&!ket)return alert('Isi dulu keterangan pengeluarannya.');
-    if(!await cekTutup({tunai,qris,jumlah:d.length,laci:+laci.value,modal:m,keluar:k,ket,cat}))return;
-    const x=await db.rpc('tutup_shift_saya',{p_uang:(+laci.value)-m+k,p_catatan:[cat,m?'Modal awal '+rp(m):'',k?'Pengeluaran '+rp(k)+' ('+ket+')':'',k?'Uang di laci '+rp(+laci.value):''].filter(Boolean).join(' | ')});
+    if(!await cekTutup({tunai,qris,jumlah:d.length,laci:+laci.value,modal:m,next:mn,keluar:k,ket,cat}))return;
+    const x=await db.rpc('tutup_shift_saya',{p_uang:(+laci.value)-m+k,p_catatan:[cat,m?'Modal awal '+rp(m):'',m||mn?'Modal berikutnya '+rp(mn):'',k?'Pengeluaran '+rp(k)+' ('+ket+')':'',k?'Uang di laci '+rp(+laci.value):''].filter(Boolean).join(' | ')});
     if(x.error)return alert('Gagal menutup kasir: '+x.error.message);
     shiftAkhir=Array.isArray(x.data)?x.data[0]:x.data;
     tampilShift();
@@ -1138,7 +1141,7 @@ function cekTutup(v){
     el.style.cssText='position:fixed;inset:0;z-index:30;background:#000a;display:flex;padding:16px;overflow:auto';
     el.innerHTML=`<div class="box" role="dialog" aria-modal="true" style="margin:auto;width:100%;max-width:420px;background:#fff;color:#24150f"><h3 style="margin-top:0">Periksa sebelum tutup kasir</h3>
      ${b('Pesanan dibayar',v.jumlah)}${b('Penjualan tunai',rp(v.tunai))}${b('Penjualan QRIS',rp(v.qris))}<hr>
-     ${b('Uang di laci',rp(v.laci))}${b('Modal awal',rp(v.modal))}${b('Pengeluaran',rp(v.keluar))}
+     ${b('Uang di laci',rp(v.laci))}${b('Modal awal',rp(v.modal))}${b('Modal shift berikutnya',rp(v.next))}${b('Uang disetor',rp(v.laci-v.next))}${b('Pengeluaran',rp(v.keluar))}
      ${v.ket&&v.keluar?`<small>Untuk: ${esc(v.ket)}</small>`:''}${v.cat?`<small style="display:block">Catatan: ${esc(v.cat)}</small>`:''}
      <p style="font-size:1.3rem;font-weight:800;text-align:center;color:${sel===0?'#14532d':'#b91c1c'}">${sel===0?'Uang pas ✓':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</p>
      <p><small>Setelah ditutup, angka ini tidak bisa diubah.</small></p>
@@ -1161,10 +1164,23 @@ function tampilShift(){
    <p style="margin:10px 0 0"><button onclick="cetakShift()">Cetak ringkasan</button> <button class="q" onclick="gantiTab('belum')">Kembali</button></p></div>`;
 }
 function cetakShift(s=shiftAkhir,ulang){
-  const W=lebar(),g='='.repeat(W),mm=W>32?72:48,T=window.TEMA||{};
-  const L=[...bungkus((T.nama||'RESTO KALENSARI').toUpperCase(),W),tengah('TUTUP KASIR',W),...(ulang?[tengah('(CETAK ULANG)',W)]:[]),g,'Kasir: '+(s.kasir||'-'),new Date(s.waktu).toLocaleString('id-ID'),'-'.repeat(W),
-    ...baris('Pesanan',String(s.jumlah),W),...baris('Tunai',rp(+s.tunai),W),...baris('QRIS',rp(+s.qris),W),...baris(/Pengeluaran Rp/.test(s.catatan||'')?'Tunai+keluar':'Uang dihitung',rp(+s.uang_dihitung),W),g,
-    ...baris('SELISIH',(+s.selisih>0?'+':'')+rp(+s.selisih),W),g,...(+s.belum_bayar>0?[...bungkus('SERAH TERIMA ke shift berikutnya',W),...baris('Belum bayar',String(s.belum_bayar),W),...baris('Total',rp(+s.belum_bayar_total),W),g]:[]),...(s.catatan?bungkus('Catatan: '+s.catatan,W):[])];
+  const W=lebar(),g='='.repeat(W),t='-'.repeat(W),mm=W>32?72:48,T=window.TEMA||{};
+  const tgh=x=>bungkus(x,W).map(y=>tengah(y.trim(),W));
+  // modal & pengeluaran tersimpan di catatan (bagian otomatis selalu di belakang)
+  const bag=(s.catatan||'').split(' | ').filter(Boolean);
+  const angka=re=>{const m=[...(s.catatan||'').matchAll(re)].pop();return m?+m[1].replace(/\./g,''):0};
+  const modal=angka(/Modal awal Rp\s*([\d.]+)/g), keluar=angka(/Pengeluaran Rp\s*([\d.]+)/g);
+  const tunai=+s.tunai, qris=+s.qris, total=tunai+qris+modal, next=/Modal berikutnya Rp/.test(s.catatan||'')?angka(/Modal berikutnya Rp\s*([\d.]+)/g):modal, setor=tunai+modal-next-keluar, sel=+s.selisih;
+  const ket=bag.map(x=>x.match(/^Pengeluaran Rp\s*[\d.]+ \((.*)\)$/)).find(Boolean);
+  const cat=bag.filter(x=>!/^(Modal awal|Modal berikutnya|Uang di laci|Pengeluaran) Rp/.test(x)).join(' | ');
+  const L=[...tgh((T.nama||'RESTO KALENSARI').toUpperCase()),...tgh('TUTUP KASIR'),...(ulang?tgh('(CETAK ULANG)'):[]),g,
+    'Kasir: '+(s.kasir||'-'),new Date(s.waktu).toLocaleString('id-ID'),t,...tgh('OMSET'),
+    ...baris('Pesanan',String(s.jumlah),W),...baris('Tunai',rp(tunai),W),...baris('+ QRIS',rp(qris),W),...baris('+ Modal awal',rp(modal),W),...baris('TOTAL',rp(total),W),t,
+    ...baris('- QRIS',rp(qris),W),'- Modal shift',...baris('  berikutnya',rp(next),W),...baris('- Pengeluaran',rp(keluar),W),...(ket?bungkus('  ('+ket[1]+')',W):[]),g,
+    ...baris('HARUS DISETOR',rp(setor),W),g,
+    ...(sel?[...baris(sel>0?'Lebih':'Kurang',rp(Math.abs(sel)),W),...baris('Uang yang ada',rp(setor+sel),W),g]:[]),
+    ...(+s.belum_bayar>0?[...bungkus('SERAH TERIMA ke shift berikutnya',W),...baris('Belum bayar',String(s.belum_bayar),W),...baris('Total',rp(+s.belum_bayar_total),W),g]:[]),
+    ...(cat?bungkus('Catatan: '+cat,W):[])];
   struk.style.width=mm+'mm';struk.style.fontSize=Math.floor(mm*3.78/(W*0.62)*10)/10+'px';
   struk.textContent=L.join('\n');
   return kirimPrinter(struk.textContent);
