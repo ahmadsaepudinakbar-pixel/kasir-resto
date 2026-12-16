@@ -564,7 +564,7 @@ function temaPratinjau(){
 }
 function pratinjau(){
   const f=$('pvWeb');
-  if(!f.getAttribute('src')){f.onload=()=>[0,500,1500,3000].forEach(n=>setTimeout(temaPratinjau,n));f.src='index.html?meja=1&pratinjau=1'}
+  if(!f.getAttribute('src')){f.onload=()=>[0,500,1500,3000].forEach(n=>setTimeout(temaPratinjau,n));f.src='index.html?resto='+encodeURIComponent(SAYA?.resto?.kode||'utama')+'&meja=1&pratinjau=1'}
   else temaPratinjau();
   strukPratinjau();
 }
@@ -635,6 +635,7 @@ async function mulai(){
   if(!ok)return;
   const habis=SAYA.resto.aktif_sampai;
   if(habis&&new Date(habis)<new Date())alert('Masa aktif resto sudah habis. Pelanggan tidak bisa memesan.');
+  document.querySelector('a.prev').href='index.html?resto='+encodeURIComponent(SAYA.resto.kode)+'&meja=01';
   ikon();buatQr();dashboard();
   jalan=jalan||setInterval(()=>{if(!$('dash').hidden)dashboard()},10000);
 }
