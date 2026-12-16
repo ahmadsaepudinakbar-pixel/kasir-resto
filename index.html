@@ -378,6 +378,22 @@ const URL_SB='https://lepuanmhwmltgiyrhghc.supabase.co', KEY='sb_publishable_2NY
 const db=supabase.createClient(URL_SB,KEY), p=new URLSearchParams(location.search);
 let dt=p.get('mode')==='dt', meja=dt?'DT':p.get('meja');
 const layar=p.get('layar'), app=document.getElementById('app');
+// Banyak resto: pengunjung dikenali dari ?resto=kode (QR lama tanpa kode = 'utama'), staf dari akunnya.
+const publik=!layar&&!!meja;
+let RESTO=(p.get('resto')||'').toLowerCase().replace(/[^a-z0-9-]/g,'')||(publik?'utama':''), SAYA=null, pubData=null, pubT=0;
+const kunciAktif=()=>'aktif_'+(RESTO&&RESTO!=='utama'?RESTO+'_':'')+meja;
+async function dataPublik(paksa){
+  if(!paksa&&pubData&&Date.now()-pubT<20000)return pubData;
+  const r=await db.rpc('data_publik',{p_resto:RESTO});
+  if(!r.error&&r.data){pubData=r.data;pubT=Date.now()}
+  return pubData;
+}
+async function akunSaya(){
+  const {data:{session}}=await db.auth.getSession();if(!session)return SAYA=null;
+  const r=await db.from('staf').select('peran,nama,resto_id,resto:resto_id(kode,nama)').eq('user_id',session.user.id).maybeSingle();
+  SAYA=r.data||null;if(SAYA)RESTO=SAYA.resto?.kode||'';
+  return SAYA;
+}
 const lokasi=o=>o.meja==='DT'?'DRIVE THRU':'Meja '+o.meja;
 // Peran staf: [nama tampil, email akun di Supabase]. Buat 5 akun ini di Authentication > Users.
 const ROLES={admin:['Admin','admin@resto.asep'],kasir:['Kasir','kasir@resto.asep'],makanan:['Dapur Makanan','makanan@resto.asep'],minuman:['Dapur Minuman','minuman@resto.asep'],pelayan:['Display Menu / Pelayan','pelayan@resto.asep']};
@@ -392,11 +408,12 @@ let pg={bayar:'belakangan',qris:''}, pgT=0;
 async function muatPg(paksa){
   if(!paksa&&Date.now()-pgT<20000)return;
   pgT=Date.now();
+  if(publik){const d=await dataPublik(paksa);if(d)pg={...pg,...d.pengaturan};return}
   const r=await db.from('pengaturan').select('*');
   if(!r.error)pg={...pg,...Object.fromEntries(r.data.map(x=>[x.kunci,x.nilai]))};
 }
-const muatBiaya=async()=>{await muatPg(true);const r=await db.from('biaya').select('*').eq('aktif',true).order('id');biaya=r.error?[]:r.data};
-async function muatStok(){const r=await db.rpc('stok_sisa');stok={};if(!r.error)(r.data||[]).forEach(x=>{if(x.sisa!==null)stok[x.id]=x.sisa})}
+const muatBiaya=async()=>{await muatPg(true);if(publik){biaya=(await dataPublik())?.biaya||[];return}const r=await db.from('biaya').select('*').eq('aktif',true).order('id');biaya=r.error?[]:r.data};
+async function muatStok(){const r=await db.rpc('stok_sisa',{p_resto:publik?RESTO:null});stok={};if(!r.error)(r.data||[]).forEach(x=>{if(x.sisa!==null)stok[x.id]=x.sisa})}
 const mn=id=>menu.find(m=>m.id===id);
 const maks=id=>stok[id]!==undefined?stok[id]:50;
 const jumlahId=id=>kr.filter(l=>l.id===id).reduce((a,l)=>a+l.qty,0);
@@ -416,7 +433,7 @@ function btnPanggil(penuh){
 }
 async function panggil(b){
   b.disabled=true;
-  const r=await db.rpc('panggil_pelayan',{p_meja:meja});
+  const r=await db.rpc('panggil_pelayan',{p_meja:meja,p_resto:publik?RESTO:null});
   if(r.error){b.disabled=false;return alert('Gagal memanggil pelayan: '+r.error.message)}
   localStorage.setItem(kunciPanggil(),Date.now());
   b.textContent='🔔 Pelayan dipanggil';toast('Pelayan akan segera datang');
@@ -429,7 +446,7 @@ const ik=(n,e='')=>window.IKONPSN?.[n]?`<img class="ik" src="${IKONPSN[n]}" alt=
 const IKLANGKAH={diterima:'struk',dimasak:'koki',siap:'saji'};
 const LBL={bayar:'Menunggu pembayaran',diterima:'Diterima',dimasak:'Dimasak',siap:'Siap',tidak_ada:'Dibatalkan'};
 const PESAN={bayar:'Menunggu pembayaran di kasir. Pesanan diproses setelah dibayar.',diterima:'Pesanan diterima, menunggu dimasak.',dimasak:'Pesanan sedang dimasak.',siap:dt?'Pesanan siap! Silakan ambil di loket.':'Pesanan Anda sudah siap!',tidak_ada:'Pesanan ini dibatalkan atau tidak ditemukan.'};
-const simpanAktif=()=>localStorage.setItem('aktif_'+meja,JSON.stringify(psnAktif));
+const simpanAktif=()=>localStorage.setItem(kunciAktif(),JSON.stringify(psnAktif));
 let pollA=null;
 function segarStatus(){
   const st=psnAktif?.st||'diterima';
@@ -538,15 +555,17 @@ async function simpanUbah(b){
   if(psnAktif.metode==='qr')simpanMetode(psnAktif,'qr');
   lacak();mulaiPoll();
 }
-function tutupLacak(){clearInterval(pollA);localStorage.removeItem('aktif_'+meja);psnAktif=null;nama?daftar():pelanggan()}
+function tutupLacak(){clearInterval(pollA);localStorage.removeItem(kunciAktif());psnAktif=null;nama?daftar():pelanggan()}
 function kembaliMenu(){nama?muatStok().then(daftar):pelanggan()}
 
 async function pelanggan(){
   document.body.classList.add('resto');
-  menu=cek(await db.from('menu').select('*').eq('aktif',true).order('kategori').order('id'));
+  const d=await dataPublik(true);
+  if(!d){app.innerHTML='<div class="box"><b>Resto tidak ditemukan.</b><p>Periksa koneksi, lalu scan ulang QR di meja.</p></div>';return}
+  document.title=d.nama;menu=d.menu;
   await Promise.all([muatBiaya(),muatStok()]);
-  try{psnAktif=JSON.parse(localStorage.getItem('aktif_'+meja)||'null')}catch{psnAktif=null}
-  if(psnAktif&&Date.now()-psnAktif.t>6*3600e3){localStorage.removeItem('aktif_'+meja);psnAktif=null}
+  try{psnAktif=JSON.parse(localStorage.getItem(kunciAktif())||'null')}catch{psnAktif=null}
+  if(psnAktif&&Date.now()-psnAktif.t>6*3600e3){localStorage.removeItem(kunciAktif());psnAktif=null}
   app.innerHTML=(dt?`<div class="box dtbox"><h2>🚗 Drive Thru</h2><input id="nm" placeholder="Nama pemesan" maxlength="30"><input id="pl" placeholder="Plat nomor (mis. E 1234 AB)" maxlength="12" autocapitalize="characters"><button id="mulai">Mulai pesan</button></div>`
    :`<div class="box"><h2>Selamat datang, Meja ${esc(meja)}</h2><input id="nm" placeholder="Nama pemesan" maxlength="40"><button id="mulai">Mulai pesan</button></div>`)
    +(psnAktif?`<div class="box row"><span>Pesanan #${psnAktif.id}: <b class="stl"></b></span><button onclick="lacak()">Lihat status</button></div>`:'')
@@ -655,7 +674,7 @@ async function kirim(b,metode='kasir'){
   mengirim=true;
   const total=hitung().total;
   const items=kr.map(l=>({id:l.id,qty:l.qty,top:l.top,cat:l.cat}));
-  const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items});
+  const r=await db.rpc('buat_pesanan',{p_meja:meja,p_nama:nama,p_items:items,p_resto:publik?RESTO:null});
   mengirim=false;
   if(r.error){await muatStok();daftar();return alert('Gagal mengirim: '+r.error.message)}
   const ring=ringkasKr();
@@ -1289,9 +1308,9 @@ async function mulaiMasak(id){cek(await db.from('pesanan').update({mulai_masak:n
 async function selesai(id){cek(await db.from('pesanan').update({[layar+'_selesai']:true}).eq('id',id));muat()}
 // ===== Layar pelanggan: display yang menghadap pelanggan =====
 const LP={ch:null,rt:null,ok:0,
-  init(){if(this.ok)return;this.ok=1;
-    try{this.ch=new BroadcastChannel('layar-pelanggan')}catch(e){}
-    try{this.rt=db.channel('layar-pelanggan');this.rt.subscribe()}catch(e){}},
+  init(){if(this.ok)return;this.ok=1;const ch='layar-pelanggan'+(RESTO&&RESTO!=='utama'?'-'+RESTO:'');
+    try{this.ch=new BroadcastChannel(ch)}catch(e){}
+    try{this.rt=db.channel(ch);this.rt.subscribe()}catch(e){}},
   kirim(m){this.init();m.t=Date.now();m.u=m.t+'-'+Math.random().toString(36).slice(2);
     if(m.tipe!=='menu_tab'&&m.tipe!=='keranjang')try{localStorage.setItem('lp_state',JSON.stringify(m))}catch(e){}
     try{this.ch&&this.ch.postMessage(m)}catch(e){}
@@ -1461,8 +1480,8 @@ function kartuDapur(o){
 }
 async function staf(){
   const {data:{session}}=await db.auth.getSession();
-  const u=session?.user;
-  if(u&&(u.email===ROLES.admin[1]||u.email===ROLES[layar][1]||u.app_metadata.peran===layar)){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();if(layar!=='kasir')panelPrinter();if(dapur)dapurUI(u.app_metadata.nama);if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'');lpMenuMulai()}muat();setInterval(muat,4000);return}
+  const u=session?.user, me=await akunSaya();
+  if(u&&(me&&(me.peran==='admin'||me.peran===layar))){if(u.app_metadata.nama&&layar!=='pelayan')judul.append(' - '+u.app_metadata.nama);judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px" onclick="keluar()">Keluar</button>');if(layar!=='admin'&&layar!=='kasir')judul.insertAdjacentHTML('beforeend','<button class="q" style="float:right;padding:4px 12px;margin-right:8px" onclick="bukaAbsen()">🕘 Absen</button>');if(layar==='pelayan')return pelayan();if(layar==='admin')return admin();if(layar!=='kasir')panelPrinter();if(dapur)dapurUI(u.app_metadata.nama);if(layar==='kasir'){tabsKasir();kasirUI(u.app_metadata.nama||'');lpMenuMulai()}muat();setInterval(muat,4000);return}
   peran(layar);
 }
 
@@ -1619,7 +1638,8 @@ function peran(k){
     const r=await db.auth.signInWithPassword({email:s?s+'@staf.resto.asep':R[1],password:pw.value});
     if(r.error)return er.textContent='Nama atau sandi salah';
     const u=r.data.user;
-    if(s&&u.app_metadata.peran!==k){await db.auth.signOut();return er.textContent='Akun ini bukan untuk '+R[0]}
+    const me=await akunSaya();
+    if(!me||(me.peran!==k&&me.peran!=='admin')){await db.auth.signOut();return er.textContent='Akun ini bukan untuk '+R[0]}
     location.href=location.pathname+'?layar='+k};
   masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};pw.focus();
 }
@@ -1639,7 +1659,7 @@ async function kecil(f){
 }
 async function foto(id,f){
   if(!f)return;
-  const path=id+'-'+Date.now()+'.jpg',r=await db.storage.from('menu').upload(path,await kecil(f),{contentType:'image/jpeg'});
+  const path=(await akunSaya()).resto_id+'/'+id+'-'+Date.now()+'.jpg',r=await db.storage.from('menu').upload(path,await kecil(f),{contentType:'image/jpeg'});
   if(r.error)return alert('Gagal unggah foto: '+r.error.message);
   cek(await db.from('menu').update({foto:db.storage.from('menu').getPublicUrl(path).data.publicUrl}).eq('id',id));admin();
 }
@@ -1682,9 +1702,11 @@ async function tabLap(el){
 }
 
 // ---------- Cetak QR meja ----------
-function qr(t=app){
+async function qr(t=app){
+  await akunSaya();
+  if(!RESTO){t.innerHTML='<div class="box">Masuk sebagai staf dulu, lalu buka halaman ini lagi.</div>';return}
   t.innerHTML='<input id="n" type="number" value="10" min="1" max="100"><div id="g"></div><p>Tekan lama gambar QR untuk menyimpan.</p>';
-  const buat=()=>{g.innerHTML='';{const d=document.createElement('div');d.className='box dtbox';d.innerHTML='<h3>DRIVE THRU</h3>';g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?mode=dt',width:200,height:200})}for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?meja='+no,width:200,height:200})}};
+  const buat=()=>{g.innerHTML='';{const d=document.createElement('div');d.className='box dtbox';d.innerHTML='<h3>DRIVE THRU</h3>';g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?resto='+RESTO+'&mode=dt',width:200,height:200})}for(let i=1;i<=Math.min(+n.value,100);i++){const no=String(i).padStart(2,'0'),d=document.createElement('div');d.className='box';d.innerHTML=`<h3>Meja ${no}</h3>`;g.append(d);new QRCode(d,{text:location.origin+location.pathname+'?resto='+RESTO+'&meja='+no,width:200,height:200})}};
   n.onchange=buat;buat();
 }
 
