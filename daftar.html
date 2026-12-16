@@ -1,0 +1,47 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daftar NINARESTO</title><style>
+*{box-sizing:border-box;margin:0;padding:0}body{font:16px/1.45 system-ui,sans-serif;background:#0B1220;color:#0B1220;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+main{background:#fff;border-radius:18px;padding:26px 20px;width:100%;max-width:400px}h1{font-size:1.5rem}h1 span{color:#FF6A00}p{margin-top:8px;color:#444}
+label{display:block;font-weight:700;margin-top:14px}input{width:100%;font:inherit;padding:11px;border:1px solid #bbb;border-radius:10px;margin-top:5px}small{color:#555}
+button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:#FF6A00;color:#0B1220;margin-top:18px;cursor:pointer}button:disabled{opacity:.6}
+.polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}[hidden]{display:none}
+</style></head><body><main>
+<h1>Daftar <span>NINARESTO</span></h1>
+<section id="masuk" hidden><p>Coba gratis 7 hari. Masuk dengan Google, tanpa membuat kata sandi.</p><button id="google">Daftar dengan Google</button></section>
+<form id="isi" hidden><p id="email"></p>
+<label>Nama resto<input id="nama" required minlength="3" maxlength="60"></label>
+<label>Kode resto<input id="kode" required pattern="[a-z0-9\-]{3,30}" maxlength="30" autocapitalize="none"></label><small>Dipakai di alamat menu. Huruf kecil, angka, atau tanda -.</small>
+<label>Nomor WhatsApp<input id="hp" type="tel" required placeholder="081234567890"></label>
+<button id="buat">Buat resto</button></form>
+<section id="sudah" hidden><p id="info"></p></section>
+<button id="keluar" class="polos" hidden>Keluar</button>
+<p id="pesan" role="alert"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
+const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
+async function tampil(){
+  ['masuk','isi','sudah','keluar'].forEach(i=>$(i).hidden=true);
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){$('masuk').hidden=false;return}
+  $('keluar').hidden=false;
+  const r=await db.from('staf').select('resto_id').eq('user_id',session.user.id).maybeSingle();
+  if(r.error)return pesan('Gagal memeriksa akun: '+r.error.message);
+  if(!r.data){$('email').textContent='Masuk sebagai '+session.user.email;$('isi').hidden=false;return}
+  const t=await db.from('resto').select('nama,kode,aktif_sampai').eq('id',r.data.resto_id).single();
+  if(t.error)return pesan('Gagal memuat resto: '+t.error.message);
+  const d=t.data.aktif_sampai;
+  $('info').textContent=t.data.nama+' (kode: '+t.data.kode+') sudah terdaftar.'+(d?' Masa aktif sampai '+new Date(d).toLocaleDateString('id-ID',{dateStyle:'long'})+'.':'');
+  $('sudah').hidden=false;
+}
+$('google').onclick=async()=>{const r=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(r.error)pesan(r.error.message)};
+let diubah=false;
+$('kode').oninput=()=>diubah=true;
+$('nama').oninput=e=>{if(!diubah)$('kode').value=e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)};
+$('isi').onsubmit=async e=>{e.preventDefault();pesan();$('buat').disabled=true;
+  const r=await db.rpc('daftar_resto',{p_nama:$('nama').value,p_kode:$('kode').value,p_hp:$('hp').value.replace(/[\s.-]/g,'')});
+  $('buat').disabled=false;if(r.error)return pesan(r.error.message);tampil()};
+$('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};
+tampil();
+</script></body></html>
