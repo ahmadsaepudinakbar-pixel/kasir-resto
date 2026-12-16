@@ -1093,26 +1093,60 @@ async function muatTutup(){
    <div class="box"><h3 style="margin-top:0">Hitung uang di laci</h3>
     <label class="fld">Uang tunai di laci sekarang (Rp)<input id="uLaci" type="number" inputmode="numeric" min="0" placeholder="0"></label>
     <label class="fld">Modal awal laci, bila ada (Rp)<input id="uModal" type="number" inputmode="numeric" min="0" value="0"></label>
+    <label class="fld">Pengeluaran dari laci, bila ada (Rp)<input id="uKeluar" type="number" inputmode="numeric" min="0" value="0"></label>
+    <label class="fld">Keterangan pengeluaran<input id="uKet" maxlength="120" placeholder="contoh: es batu, gas"></label>
     <label class="fld">Catatan (boleh kosong)<input id="uCat" maxlength="200"></label>
     <p id="uSel" style="font-weight:700;min-height:1.4em"></p>
     <button id="uTutup" style="width:100%">Tutup kasir</button></div>`;
-  const laci=document.getElementById('uLaci'),modal=document.getElementById('uModal'),sel=document.getElementById('uSel');
+  const laci=document.getElementById('uLaci'),modal=document.getElementById('uModal'),keluarL=document.getElementById('uKeluar'),sel=document.getElementById('uSel');
   const hitung=()=>{
     if(laci.value==='')return sel.textContent='';
-    const x=(+laci.value)-(+modal.value||0)-tunai;
+    const x=(+laci.value)-(+modal.value||0)+(+keluarL.value||0)-tunai;
     sel.textContent=x===0?'Uang pas ✓':x>0?'Lebih '+rp(x):'Kurang '+rp(-x);
     sel.style.color=x===0?'#14532d':'#b91c1c';
   };
-  laci.oninput=modal.oninput=hitung;
+  laci.oninput=modal.oninput=keluarL.oninput=hitung;
+  muatRiwayatShift(user.id);
   document.getElementById('uTutup').onclick=async()=>{
     if(laci.value==='')return alert('Isi dulu uang tunai di laci.');
     const m=+modal.value||0, cat=document.getElementById('uCat').value.trim();
-    if(!confirm('Tutup kasir sekarang? Penjualan di atas akan dihitung sebagai satu shift.'))return;
-    const x=await db.rpc('tutup_shift_saya',{p_uang:(+laci.value)-m,p_catatan:cat+(m?(cat?' | ':'')+'Modal awal '+rp(m):'')});
+    const k=+keluarL.value||0, ket=document.getElementById('uKet').value.trim();
+    if(k<0)return alert('Pengeluaran tidak boleh minus.');
+    if(k>0&&!ket)return alert('Isi dulu keterangan pengeluarannya.');
+    if(!await cekTutup({tunai,qris,jumlah:d.length,laci:+laci.value,modal:m,keluar:k,ket,cat}))return;
+    const x=await db.rpc('tutup_shift_saya',{p_uang:(+laci.value)-m+k,p_catatan:[cat,m?'Modal awal '+rp(m):'',k?'Pengeluaran '+rp(k)+' ('+ket+')':'',k?'Uang di laci '+rp(+laci.value):''].filter(Boolean).join(' | ')});
     if(x.error)return alert('Gagal menutup kasir: '+x.error.message);
     shiftAkhir=Array.isArray(x.data)?x.data[0]:x.data;
     tampilShift();
   };
+}
+// Riwayat tutup kasir (15 terakhir) + cetak ulang struk ringkasan
+let shiftLama=[];
+async function muatRiwayatShift(uid){
+  app.insertAdjacentHTML('beforeend','<div id="rwShift"><h3>Riwayat tutup kasir</h3><p>Memuat…</p></div>');
+  const el=document.getElementById('rwShift');
+  const r=await db.from('tutup_shift').select('*').eq('oleh_id',uid).order('waktu',{ascending:false}).limit(15);
+  if(!el.isConnected)return;
+  shiftLama=r.data||[];
+  el.innerHTML='<h3>Riwayat tutup kasir</h3>'+(r.error?`<p>Riwayat belum bisa dimuat: ${esc(r.error.message)}</p>`:shiftLama.length?shiftLama.map((x,i)=>{const sel=+x.selisih;return `<div class="box"><div class="row"><b>${new Date(x.waktu).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</b><span style="color:${sel===0?'#14532d':'#b91c1c'};font-weight:700">${sel===0?'Uang pas':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</span></div><div class="row"><span>${x.jumlah} pesanan</span><b>${rp(+x.tunai+ +x.qris)}</b></div>${x.catatan?`<small>Catatan: ${esc(x.catatan)}</small>`:''}<div class="row"><small>Tunai ${rp(+x.tunai)} · QRIS ${rp(+x.qris)}</small><button class="q" onclick="cetakShift(shiftLama[${i}],true)">Cetak ulang struk</button></div></div>`}).join(''):'<p>Belum ada shift yang ditutup.</p>');
+}
+// Ringkasan sebelum shift disimpan: true = tutup, false = periksa lagi
+function cekTutup(v){
+  return new Promise(ok=>{
+    const sel=v.laci-v.modal+v.keluar-v.tunai, b=(n,x)=>`<div class="row"><span>${n}</span><b>${x}</b></div>`;
+    const el=document.createElement('div');
+    el.style.cssText='position:fixed;inset:0;z-index:30;background:#000a;display:flex;padding:16px;overflow:auto';
+    el.innerHTML=`<div class="box" role="dialog" aria-modal="true" style="margin:auto;width:100%;max-width:420px;background:#fff;color:#24150f"><h3 style="margin-top:0">Periksa sebelum tutup kasir</h3>
+     ${b('Pesanan dibayar',v.jumlah)}${b('Penjualan tunai',rp(v.tunai))}${b('Penjualan QRIS',rp(v.qris))}<hr>
+     ${b('Uang di laci',rp(v.laci))}${b('Modal awal',rp(v.modal))}${b('Pengeluaran',rp(v.keluar))}
+     ${v.ket&&v.keluar?`<small>Untuk: ${esc(v.ket)}</small>`:''}${v.cat?`<small style="display:block">Catatan: ${esc(v.cat)}</small>`:''}
+     <p style="font-size:1.3rem;font-weight:800;text-align:center;color:${sel===0?'#14532d':'#b91c1c'}">${sel===0?'Uang pas ✓':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</p>
+     <p><small>Setelah ditutup, angka ini tidak bisa diubah.</small></p>
+     <div style="display:flex;gap:8px"><button class="q" data-v="0" style="flex:1">Periksa lagi</button><button data-v="1" style="flex:1">Ya, tutup</button></div></div>`;
+    el.onclick=e=>{const t=e.target.closest('button[data-v]');if(!t)return;el.remove();ok(t.dataset.v==='1')};
+    document.body.appendChild(el);
+    el.querySelector('[data-v="0"]').focus();
+  });
 }
 function tampilShift(){
   const s=shiftAkhir, sel=+s.selisih;
@@ -1120,15 +1154,16 @@ function tampilShift(){
    <div class="row"><span>Pesanan dibayar</span><b>${s.jumlah}</b></div>
    <div class="row"><span>Tunai</span><b>${rp(+s.tunai)}</b></div>
    <div class="row"><span>QRIS</span><b>${rp(+s.qris)}</b></div>
-   <div class="row"><span>Uang dihitung</span><b>${rp(+s.uang_dihitung)}</b></div>
+   <div class="row"><span>${/Pengeluaran Rp/.test(s.catatan||'')?'Tunai + pengeluaran':'Uang dihitung'}</span><b>${rp(+s.uang_dihitung)}</b></div>
    <div class="row"><span>Selisih</span><b style="color:${sel===0?'#14532d':'#b91c1c'}">${sel===0?'Pas':sel>0?'Lebih '+rp(sel):'Kurang '+rp(-sel)}</b></div>
    ${+s.belum_bayar>0?`<div class="row"><span>Serah terima (belum bayar)</span><b>${s.belum_bayar} pesanan · ${rp(+s.belum_bayar_total)}</b></div>`:''}
+   ${s.catatan?`<small>Catatan: ${esc(s.catatan)}</small>`:''}
    <p style="margin:10px 0 0"><button onclick="cetakShift()">Cetak ringkasan</button> <button class="q" onclick="gantiTab('belum')">Kembali</button></p></div>`;
 }
-function cetakShift(){
-  const s=shiftAkhir,W=lebar(),g='='.repeat(W),mm=W>32?72:48,T=window.TEMA||{};
-  const L=[...bungkus((T.nama||'RESTO KALENSARI').toUpperCase(),W),tengah('TUTUP KASIR',W),g,'Kasir: '+(s.kasir||'-'),new Date(s.waktu).toLocaleString('id-ID'),'-'.repeat(W),
-    ...baris('Pesanan',String(s.jumlah),W),...baris('Tunai',rp(+s.tunai),W),...baris('QRIS',rp(+s.qris),W),...baris('Uang dihitung',rp(+s.uang_dihitung),W),g,
+function cetakShift(s=shiftAkhir,ulang){
+  const W=lebar(),g='='.repeat(W),mm=W>32?72:48,T=window.TEMA||{};
+  const L=[...bungkus((T.nama||'RESTO KALENSARI').toUpperCase(),W),tengah('TUTUP KASIR',W),...(ulang?[tengah('(CETAK ULANG)',W)]:[]),g,'Kasir: '+(s.kasir||'-'),new Date(s.waktu).toLocaleString('id-ID'),'-'.repeat(W),
+    ...baris('Pesanan',String(s.jumlah),W),...baris('Tunai',rp(+s.tunai),W),...baris('QRIS',rp(+s.qris),W),...baris(/Pengeluaran Rp/.test(s.catatan||'')?'Tunai+keluar':'Uang dihitung',rp(+s.uang_dihitung),W),g,
     ...baris('SELISIH',(+s.selisih>0?'+':'')+rp(+s.selisih),W),g,...(+s.belum_bayar>0?[...bungkus('SERAH TERIMA ke shift berikutnya',W),...baris('Belum bayar',String(s.belum_bayar),W),...baris('Total',rp(+s.belum_bayar_total),W),g]:[]),...(s.catatan?bungkus('Catatan: '+s.catatan,W):[])];
   struk.style.width=mm+'mm';struk.style.fontSize=Math.floor(mm*3.78/(W*0.62)*10)/10+'px';
   struk.textContent=L.join('\n');
@@ -1494,7 +1529,7 @@ function inputPesanan(){
 }
 
 // ---------- Masuk staf: pilih peran + sandi ----------
-async function keluar(){await db.auth.signOut();location.href=location.pathname+'?layar=staf'}
+async function keluar(){if(!confirm('Yakin mau keluar dari akun ini?'))return;await db.auth.signOut();location.href=location.pathname+'?layar=staf'}
 const IKON={admin:'rAdmin',kasir:'rKasir',makanan:'rMakanan',minuman:'rMinuman',pelayan:'rPelayan'};
 function kerangkaStaf(isi){
   document.body.classList.add('stafbg');
