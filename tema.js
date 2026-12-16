@@ -1,6 +1,6 @@
 // Nama resto, logo, dan tema warna untuk semua halaman (disimpan di tabel pengaturan)
 (() => {
-  const REST = 'https://lepuanmhwmltgiyrhghc.supabase.co/rest/v1/pengaturan?select=kunci,nilai&kunci=in.(nama,logo,latar,tema,alamat,hp,gaya)';
+  const REST = 'https://lepuanmhwmltgiyrhghc.supabase.co/rest/v1/';
   const KEY = 'sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
   const WARNA = { // [utama, gelap, aksen]
     merah: ['#b91c1c', '#7f1d1d', '#f5b800'], hijau: ['#15803d', '#14532d', '#84cc16'],
@@ -38,6 +38,22 @@
   // Bingkai pratinjau di panel admin: pilihan belum disimpan, boleh gambar sementara (blob:)
   const PRA = /[?&]pratinjau=1/.test(location.search);
   const sah = u => /^https:\/\//.test(u || '') || (PRA && /^blob:/.test(u || ''));
+  // Resto mana: pengunjung dari ?resto=kode (QR lama tanpa kode = 'utama'), staf dari akun yang masuk
+  const P = new URLSearchParams(location.search);
+  const KODE = (P.get('resto') || '').toLowerCase().replace(/[^a-z0-9-]/g, '') || (P.get('meja') || P.get('mode') === 'dt' ? (P.get('layar') ? '' : 'utama') : '');
+  const SIMPAN = KODE ? 'tema_' + KODE : 'tema';
+  async function ambil() {
+    if (KODE) {
+      const r = await fetch(REST + 'rpc/data_publik', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_resto: KODE }) });
+      const d = r.ok ? await r.json() : null;
+      return d && { nama: d.nama, ...d.pengaturan };
+    }
+    let token;
+    try { token = JSON.parse(localStorage.getItem('sb-lepuanmhwmltgiyrhghc-auth-token')).access_token; } catch (e) {}
+    if (!token) return null;
+    const r = await fetch(REST + 'pengaturan?select=kunci,nilai&kunci=in.(nama,logo,latar,tema,alamat,hp,gaya)', { headers: { apikey: KEY, Authorization: 'Bearer ' + token } });
+    return r.ok ? Object.fromEntries((await r.json()).map(x => [x.kunci, x.nilai])) : null;
+  }
   const judulAsli = document.title;
   let lama = AWAL;
   function pakai(t) {
@@ -102,11 +118,8 @@
     }
   }
   window.pratinjauTema = pakai; // menerapkan tanpa menyimpan
-  window.pakaiTema = t => { try { localStorage.setItem('tema', JSON.stringify(t)); } catch (e) {} pakai(t); };
-  try { pakai(JSON.parse(localStorage.getItem('tema')) || {}); } catch (e) { pakai({}); }
+  window.pakaiTema = t => { try { localStorage.setItem(SIMPAN, JSON.stringify(t)); } catch (e) {} pakai(t); };
+  try { pakai(JSON.parse(localStorage.getItem(SIMPAN)) || {}); } catch (e) { pakai({}); }
   // .i-logoresto baru dibuat setelah halaman masuk staf digambar, CSS di atas tetap berlaku
-  if (!PRA) fetch(REST, { headers: { apikey: KEY } })
-    .then(r => r.ok ? r.json() : null)
-    .then(r => r && window.pakaiTema(Object.fromEntries(r.map(x => [x.kunci, x.nilai]))))
-    .catch(() => {});
+  if (!PRA) ambil().then(t => t && window.pakaiTema(t)).catch(() => {});
 })();
