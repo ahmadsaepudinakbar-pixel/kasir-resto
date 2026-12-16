@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="id">
 <head>
+<script>/* pengunjung umum melihat beranda; staf yang sudah masuk & tautan meja/layar tidak berubah */
+try{if(!location.search&&!location.hash&&!Object.keys(localStorage).some(k=>/^sb-.*-auth-token/.test(k)))location.replace('beranda.html')}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kasir Resto Kalensari</title>
@@ -1146,12 +1148,12 @@ async function muatTutup(){
     <div class="row"><span>QRIS</span><b>${rp(qris)}</b></div>
     <div class="row"><span>Total</span><b>${rp(tunai+qris)}</b></div></div>
    <div class="box"><h3 style="margin-top:0">Hitung uang di laci</h3>
-    <label class="fld">Uang tunai di laci sekarang (Rp)<input id="uLaci" type="number" inputmode="numeric" min="0" placeholder="0"></label>
-    <label class="fld">Modal awal laci, bila ada (Rp)<input id="uModal" type="number" inputmode="numeric" min="0" value="0"></label>
-    <label class="fld">Modal awal shift berikutnya (Rp)<input id="uNext" type="number" inputmode="numeric" min="0" placeholder="kosong = sama dengan modal awal"></label>
-    <label class="fld">Pengeluaran dari laci, bila ada (Rp)<input id="uKeluar" type="number" inputmode="numeric" min="0" value="0"></label>
-    <label class="fld">Keterangan pengeluaran<input id="uKet" maxlength="120" placeholder="contoh: es batu, gas"></label>
-    <label class="fld">Catatan (boleh kosong)<input id="uCat" maxlength="200"></label>
+    <label class="fld">Uang tunai di laci sekarang (Rp)<input id="uLaci" type="number" inputmode="numeric" min="0" placeholder="0"><small style="display:block;color:#6b6258">Hitung semua uang di laci, termasuk modal.</small></label>
+    <label class="fld">Modal awal laci, bila ada (Rp)<input id="uModal" type="number" inputmode="numeric" min="0" value="0"><small style="display:block;color:#6b6258">Uang kembalian yang sudah ada saat mulai jaga.</small></label>
+    <label class="fld">Modal awal shift berikutnya (Rp)<input id="uNext" type="number" inputmode="numeric" min="0" placeholder="kosong = sama dengan modal awal"><small style="display:block;color:#6b6258">Uang yang ditinggal di laci untuk kasir selanjutnya.</small></label>
+    <label class="fld">Pengeluaran dari laci, bila ada (Rp)<input id="uKeluar" type="number" inputmode="numeric" min="0" value="0"><small style="display:block;color:#6b6258">Uang laci yang dipakai belanja. Isi 0 kalau tidak ada.</small></label>
+    <label class="fld">Keterangan pengeluaran<input id="uKet" maxlength="120" placeholder="contoh: es batu, gas"><small style="display:block;color:#6b6258">Wajib diisi kalau ada pengeluaran.</small></label>
+    <label class="fld">Catatan (boleh kosong)<input id="uCat" maxlength="200"><small style="display:block;color:#6b6258">Tulis alasan kalau uang tidak pas.</small></label>
     <p id="uSel" style="font-weight:700;min-height:1.4em"></p>
     <button id="uTutup" style="width:100%">Tutup kasir</button></div>`;
   const laci=document.getElementById('uLaci'),modal=document.getElementById('uModal'),keluarL=document.getElementById('uKeluar'),sel=document.getElementById('uSel');
