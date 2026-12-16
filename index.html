@@ -293,6 +293,62 @@ body.resto #plIsi button{display:flex;align-items:center;gap:10px;width:100%;pad
 body.resto #plIsi button:last-child{border-bottom:0}
 #plIsi img{width:28px;height:28px;object-fit:contain}
 </style>
+<style>
+/* ===== Perapihan tampilan HP (komputer tidak berubah) ===== */
+@media screen and (max-width:640px){
+/* Layar Kasir */
+body.kh #judul{flex-wrap:nowrap;gap:8px}
+body.kh .kh-t{min-width:0;gap:10px}
+body.kh .kh-t b{font-size:1.2rem;white-space:nowrap}
+body.kh .kh-t small{display:none}
+body.kh .kh-r{flex:none;gap:8px}
+body.kh #judul .kh-r button.q{width:42px;height:42px;margin:0;padding:0!important;justify-content:center;font-size:0;gap:0}
+body.kh .cariw{display:flex;flex-wrap:wrap;gap:8px}
+body.kh #cariNo{flex:1;width:0;min-width:0}
+body.kh #cariInfo{order:3;flex-basis:100%}
+body.kh .cariw button{flex:none;width:46px;margin:0;padding:0;border:0;border-radius:14px;background:#f1ead6;color:#24150f;display:inline-flex;align-items:center;justify-content:center}
+body.kh .tabK{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body.kh .tabK button{justify-content:center;width:100%;min-width:0;padding:11px 6px}
+.lp{display:none!important}
+/* Layar Makanan & Minuman */
+body.dp #judul{gap:6px 8px;padding:10px 12px}
+body.dp #judul .dp-logo{display:none}
+body.dp #judul .dp-t{border:0;padding:0;gap:8px;flex:1;min-width:0}
+body.dp .dp-t svg{width:36px;flex:none}
+body.dp #judul .dp-r{display:contents}
+body.dp #judul .dp-jam{order:3;flex-basis:100%;border:0;padding:0;font-size:.78rem;text-align:left}
+body.dp #judul .dp-r .dp-b{width:42px;height:42px;padding:0!important;font-size:0;display:inline-flex;align-items:center;justify-content:center}
+body.dp #judul .dp-r .dp-b .dp-ik{margin:0}
+body.dp #dpTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 10px 0}
+body.dp #dpTabs button,body.dp #dpTabs #dpSegar{min-width:0;width:100%;margin:0;padding:8px 2px;font-size:.74rem;white-space:nowrap}
+#dpTabs button::before{display:block;font-size:1.2rem;line-height:1.3}
+#dpTabs [data-t=pesanan]::before{content:"🧾"}
+#dpTabs [data-t=riwayat]::before{content:"🕘"}
+#dpTabs [data-t=pengaturan]::before{content:"⚙️"}
+#dpTabs #dpSegar::before{content:"🔄"}
+/* Layar Pelayan */
+body.resto:not(.dp) #judul::before{width:min(52%,190px)}
+body.resto #plTombol{width:44px;height:44px;padding:0;font-size:0}
+body.resto #plTombol::before{content:"☰";font-size:1.4rem}
+body.resto .tabs{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;border-radius:999px}
+body.resto .tabs>*{flex:none;white-space:nowrap}
+}
+</style>
+<script>
+/* HP: tombol muat ulang & pengaturan printer pindah ke baris pencarian */
+new MutationObserver(()=>{
+  if(!matchMedia('(max-width:640px)').matches)return;
+  const w=document.querySelector('body.kh .cariw');if(!w)return;
+  const i=w.querySelector('#cariNo');
+  if(i&&i.placeholder!=='Cari no. pesanan / meja')i.placeholder='Cari no. pesanan / meja';
+  ['refK','gearK'].forEach(id=>{
+    const b=document.querySelector('#tabBarK #'+id);if(!b)return;
+    w.querySelector('#'+id)?.remove();
+    b.onclick=()=>id==='refK'?gantiTab(kTab):togPengaturan();
+    w.insertBefore(b,w.querySelector('#cariInfo'));
+  });
+}).observe(document.documentElement,{childList:true,subtree:true});
+</script>
 </head>
 <body>
 <header id="judul">Kasir Resto Kalensari</header>
