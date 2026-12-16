@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Super Admin NINARESTO</title>
+<style>
+:root{color-scheme:dark;--bg:#0B1220;--card:#18212f;--line:#2b384a;--text:#eef3f8;--mute:#9fadbf;--orange:#FF6A00;--green:#2fd178;--yellow:#f5b800;--red:#ff5358}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding:20px 14px}
+main{max-width:860px;margin:auto}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+h1{font-size:1.5rem}
+button,input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 13px}
+button{cursor:pointer}button:disabled{opacity:.5}
+.utama{background:var(--orange);border-color:var(--orange);color:var(--bg);font-weight:700}
+.alat{display:flex;gap:8px;margin:14px 0}.alat input{flex:1;min-width:0}
+.mute{color:var(--mute)}
+.resto{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--s);border-radius:10px;padding:14px;margin-bottom:10px}
+.resto h2{font-size:1.1rem;overflow-wrap:anywhere}
+.status{color:var(--s);font-weight:700}
+.aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#pesan{color:var(--yellow);margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Super Admin NINARESTO</h1><button id="keluar" hidden>Keluar</button></header>
+<p id="pesan" role="alert"></p>
+<button id="google" class="utama" hidden>Masuk dengan Google</button>
+<div id="isi" hidden>
+  <p id="ringkas" class="mute"></p>
+  <div class="alat">
+    <input id="cari" type="search" placeholder="Cari nama, kode, email" aria-label="Cari resto">
+    <select id="saring" aria-label="Saring status"><option value="">Semua</option><option>Aktif</option><option>Segera habis</option><option>Habis</option><option>Diblokir</option></select>
+  </div>
+  <div id="daftar"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
+const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PAKET={warung:['Warung',75000],resto:['Resto',150000],besar:['Resto Besar',250000]};
+let DATA=[];
+
+function status(r){
+  if(r.diblokir)return['Diblokir','var(--red)'];
+  if(!r.aktif_sampai)return['Aktif','var(--green)'];
+  const sisa=new Date(r.aktif_sampai)-Date.now();
+  if(sisa<0)return['Habis','var(--red)'];
+  return sisa<3*864e5?['Segera habis','var(--yellow)']:['Aktif','var(--green)'];
+}
+function gambar(){
+  const q=$('cari').value.toLowerCase(), f=$('saring').value;
+  const bayar=DATA.filter(r=>PAKET[r.paket]&&['Aktif','Segera habis'].includes(status(r)[0]));
+  $('ringkas').textContent=`${DATA.length} resto terdaftar, ${bayar.length} berpaket aktif, perkiraan Rp${bayar.reduce((t,r)=>t+PAKET[r.paket][1],0).toLocaleString('id-ID')} per bulan`;
+  $('daftar').innerHTML=DATA.filter(r=>(!f||status(r)[0]===f)&&[r.nama,r.kode,r.email].join(' ').toLowerCase().includes(q)).map(r=>{
+    const [s,warna]=status(r), hp=r.hp||r.whatsapp||r.no_hp||'';
+    const wa=String(hp).replace(/\D/g,'').replace(/^0/,'62');
+    const sampai=r.diblokir?r.aktif_sebelum:r.aktif_sampai;
+    return `<article class="resto" style="--s:${warna}" data-id="${esc(r.id)}">
+      <h2>${esc(r.nama)} <span class="mute">(${esc(r.kode)})</span></h2>
+      <p><span class="status">${s}</span>. Paket ${PAKET[r.paket]?.[0]||'Coba gratis'}, ${r.akun} akun.
+      Masa aktif: ${sampai?new Date(sampai).toLocaleDateString('id-ID',{dateStyle:'long'}):'tanpa batas'}</p>
+      <p class="mute">${esc(r.email||'Tanpa email admin')} ${wa?`<a style="color:var(--orange)" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp ${esc(hp)}</a>`:''}</p>
+      <div class="aksi">
+        <select aria-label="Paket">${Object.entries(PAKET).map(([k,[n]])=>`<option value="${k}"${r.paket===k?' selected':''}>${n}</option>`).join('')}</select>
+        <select aria-label="Lama">${[1,3,6,12].map(b=>`<option value="${b}">${b} bulan</option>`).join('')}</select>
+        <button class="utama" data-a="perpanjang">Perpanjang</button>
+        <button data-a="${r.diblokir?'buka':'blokir'}">${r.diblokir?'Buka blokir':'Blokir'}</button>
+      </div></article>`}).join('')||'<p class="mute">Tidak ada resto yang cocok.</p>';
+}
+async function muat(){
+  const r=await db.rpc('sa_daftar');
+  if(r.error){$('isi').hidden=true;return pesan(r.error.message)}
+  DATA=r.data;$('isi').hidden=false;gambar();
+}
+$('daftar').onclick=async e=>{
+  const aksi=e.target.dataset.a;if(!aksi)return;
+  const kartu=e.target.closest('article'), d=DATA.find(x=>String(x.id)===kartu.dataset.id);
+  const [paket,bulan]=[...kartu.querySelectorAll('select')].map(s=>s.value);
+  const tanya={perpanjang:`Perpanjang ${d.nama} dengan paket ${PAKET[paket][0]} selama ${bulan} bulan?`,blokir:`Blokir ${d.nama}?`,buka:`Buka blokir ${d.nama}?`}[aksi];
+  if(!confirm(tanya))return;
+  e.target.disabled=true;pesan();
+  const r=await db.rpc('sa_ubah',{p_id:kartu.dataset.id,p_aksi:aksi,p_paket:paket,p_bulan:+bulan});
+  if(r.error){e.target.disabled=false;return pesan('Gagal: '+r.error.message)}
+  await muat();pesan('Perubahan tersimpan.');
+};
+$('cari').oninput=$('saring').onchange=gambar;
+$('google').onclick=async()=>{const r=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(r.error)pesan(r.error.message)};
+$('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};
+(async()=>{
+  const {data:{session}}=await db.auth.getSession();
+  $('google').hidden=!!session;$('keluar').hidden=!session;
+  if(session)muat();
+})();
+</script>
+</body>
+</html>
