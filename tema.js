@@ -1,6 +1,6 @@
 // Nama resto, logo, dan tema warna untuk semua halaman (disimpan di tabel pengaturan)
 (() => {
-  const REST = 'https://lepuanmhwmltgiyrhghc.supabase.co/rest/v1/pengaturan?select=kunci,nilai&kunci=in.(nama,logo,latar,tema,alamat,hp)';
+  const REST = 'https://lepuanmhwmltgiyrhghc.supabase.co/rest/v1/pengaturan?select=kunci,nilai&kunci=in.(nama,logo,latar,tema,alamat,hp,gaya)';
   const KEY = 'sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9';
   const WARNA = { // [utama, gelap, aksen]
     merah: ['#b91c1c', '#7f1d1d', '#f5b800'], hijau: ['#15803d', '#14532d', '#84cc16'],
@@ -35,6 +35,9 @@
       lain: 'body.resto .box{background:#fffdf2}' }
   };
   const AWAL = 'Resto Kalensari';
+  // Bingkai pratinjau di panel admin: pilihan belum disimpan, boleh gambar sementara (blob:)
+  const PRA = /[?&]pratinjau=1/.test(location.search);
+  const sah = u => /^https:\/\//.test(u || '') || (PRA && /^blob:/.test(u || ''));
   const judulAsli = document.title;
   let lama = AWAL;
   function pakai(t) {
@@ -47,9 +50,9 @@
       css += `:root{--m:${m};--k:${k};--g1:${g};--g2:${m};--lime:${k};--teal:${k}}
         nav a.on,.pill.ok{background:${m}!important}`;
     }
-    const logo = /^https:\/\//.test(t.logo || '') ? t.logo : '';
+    const logo = sah(t.logo) ? t.logo : '';
     if (logo) css += `.i-logo,.i-logoresto,body.resto #judul::before{background:url(${JSON.stringify(logo)}) center/contain no-repeat!important}`;
-    const latar = /^https:\/\//.test(t.latar || '') ? t.latar : '';
+    const latar = sah(t.latar) ? t.latar : '';
     if (latar) css += `body.stafbg,body.resto{background-image:url(${JSON.stringify(latar)})!important}`;
     const p = TPL[t.tema];
     if (p) {
@@ -59,6 +62,30 @@
         body.resto .item img{border-radius:${p.sudut};border:3px solid ${p.warna}}
         body.resto h2::before{content:"${p.ikon} "}${p.lain}`;
     }
+    // Penyesuaian sendiri dari panel admin (ukuran/posisi logo, latar)
+    let G = {};
+    try { G = JSON.parse(t.gaya || '{}') || {}; } catch (e) {}
+    const angka = (v, d, a, b) => Math.min(b, Math.max(a, Number.isFinite(+v) && v !== undefined && v !== '' ? +v : d));
+    const uk = angka(G.uk, 100, 50, 160);
+    if (uk !== 100) css += `.i-logo,.i-logoresto,body.resto #judul::before{zoom:${uk / 100}}`;
+    const m = { kiri: '0 auto 0 0', tengah: '0 auto', kanan: '0 0 0 auto' }[G.pos];
+    if (m) css += `.i-logo,.i-logoresto,body.resto #judul::before{display:block!important;margin:${m}!important}`;
+    const zm = angka(G.zoom, 100, 100, 200) / 100, x = angka(G.x, 50, 0, 100), y = angka(G.y, 50, 0, 100), gl = angka(G.gelap, 0, -70, 70);
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+    const dasar = latar ? `url(${JSON.stringify(latar)}) ${x}% ${y}%/cover no-repeat`
+      : hex(G.w1) ? `linear-gradient(160deg,${G.w1},${hex(G.w2) ? G.w2 : G.w1})`
+      : p && gl ? p.latar : '';
+    let lapis = document.getElementById('latarKu');
+    if (dasar && (hex(G.w1) || zm !== 1 || x !== 50 || y !== 50 || gl) && document.body) {
+      if (!lapis) { lapis = document.createElement('div'); lapis.id = 'latarKu'; document.body.prepend(lapis); }
+      const c = gl > 0 ? `rgba(0,0,0,${gl / 100})` : `rgba(255,255,255,${-gl / 100})`;
+      lapis.style.background = (gl ? `linear-gradient(${c},${c}), ` : '') + dasar;
+      lapis.style.transform = `scale(${zm})`;
+      lapis.style.transformOrigin = `${x}% ${y}%`;
+      css += `#latarKu{display:none;position:fixed;inset:0;z-index:-1;pointer-events:none}
+        body.resto #latarKu,body.stafbg #latarKu{display:block}
+        body.resto,body.stafbg{background:transparent!important}`;
+    } else if (lapis) lapis.remove();
     s.textContent = css;
 
     const nama = t.nama || AWAL;
@@ -74,10 +101,11 @@
       if (e) { const g = new Image(); g.src = logo; g.alt = nama; e.classList.add('has'); e.replaceChildren(g); }
     }
   }
+  window.pratinjauTema = pakai; // menerapkan tanpa menyimpan
   window.pakaiTema = t => { try { localStorage.setItem('tema', JSON.stringify(t)); } catch (e) {} pakai(t); };
   try { pakai(JSON.parse(localStorage.getItem('tema')) || {}); } catch (e) { pakai({}); }
   // .i-logoresto baru dibuat setelah halaman masuk staf digambar, CSS di atas tetap berlaku
-  fetch(REST, { headers: { apikey: KEY } })
+  if (!PRA) fetch(REST, { headers: { apikey: KEY } })
     .then(r => r.ok ? r.json() : null)
     .then(r => r && window.pakaiTema(Object.fromEntries(r.map(x => [x.kunci, x.nilai]))))
     .catch(() => {});
