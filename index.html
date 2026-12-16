@@ -354,6 +354,12 @@ new MutationObserver(()=>{
 body.kh.td .tabK [data-t=siap]{display:none}
 @media screen and (max-width:640px){body.kh:not(.td) .tabK [data-t=menu]{grid-column:1/-1;order:-1}}
 </style>
+<style>
+body.kh .cariw{display:flex;flex-wrap:wrap;gap:8px}
+body.kh #cariNo{flex:1;width:0;min-width:0}
+body.kh #cariInfo{order:3;flex-basis:100%}
+body.kh #scanK{flex:none;width:52px;margin:0;padding:0;font-size:1.3rem}
+</style>
 </head>
 <body>
 <header id="judul">Kasir Resto Kalensari</header>
@@ -769,6 +775,45 @@ function panelPrinter(el=printer){
   sb.onclick=async()=>{try{await (mode()==='usb'?sambungUSB(true):sambungBLE());status('Printer tersambung')}catch(e){status(e.message)}};
   tes.onclick=()=>{struk.textContent='TES CETAK\n'+(window.TEMA?.nama||'Resto Kalensari')+'\nLayar '+layar;kirimPrinter(struk.textContent)};
 }
+// ---------- Kasir: pindai QR pesanan pakai kamera ----------
+let sedangPindai=false;
+async function pindaiQR(){
+  if(sedangPindai)return;sedangPindai=true;
+  let arus=null,jalan=true;
+  const el=document.createElement('div');
+  el.style.cssText='position:fixed;inset:0;z-index:40;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px';
+  el.innerHTML='<b style="color:#fff">Arahkan kamera ke QR pesanan</b><video playsinline muted style="width:100%;max-width:420px;max-height:65vh;border-radius:14px"></video><p style="color:#fca5a5;margin:0;text-align:center"></p><button type="button">Tutup</button>';
+  const tutup=()=>{jalan=false;sedangPindai=false;arus?.getTracks().forEach(t=>t.stop());el.remove()};
+  el.querySelector('button').onclick=tutup;
+  document.body.appendChild(el);
+  const v=el.querySelector('video'),pesan=el.querySelector('p');
+  try{
+    arus=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    if(!jalan)return arus.getTracks().forEach(t=>t.stop());
+    v.srcObject=arus;await v.play();
+    let baca;
+    if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
+      const d=new BarcodeDetector({formats:['qr_code']});baca=async()=>(await d.detect(v))[0]?.rawValue;
+    }else{
+      if(!window.jsQR)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';j.onload=ok;j.onerror=no;document.head.appendChild(j)});
+      const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+      baca=async()=>{if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);return window.jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data};
+    }
+    const putar=async()=>{
+      if(!jalan)return;
+      let t='';try{t=(await baca()||'').trim()}catch{}
+      if(!jalan)return;
+      if(/^PESANAN-\d+$/i.test(t)){
+        tutup();navigator.vibrate?.(120);
+        const i=document.getElementById('cariNo');if(i){i.value=t;cariTeks='';i.onkeydown({key:'Enter'})}
+        return;
+      }
+      if(t)pesan.textContent='Itu bukan QR pesanan.';
+      setTimeout(putar,200);
+    };
+    putar();
+  }catch(e){pesan.textContent='Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau ketik nomor pesanan.'}
+}
 // ---------- Kasir: cari pesanan (ketik 14 atau #14, atau scan QR PESANAN-14) ----------
 let cariNo=0, cariMsg={no:0,html:''};
 async function cariCek(no){
@@ -779,7 +824,7 @@ async function cariCek(no){
 }
 function tandaiCari(){
   if(!document.getElementById('cariNo')){
-    judul.insertAdjacentHTML('afterend','<div class="cariw" style="max-width:720px;margin:auto;padding:10px 14px 0"><input id="cariNo" placeholder="Nomor pesanan lalu Enter, atau cari meja / nama / menu…" autocomplete="off" enterkeyhint="search"><small id="cariInfo"></small></div>');
+    judul.insertAdjacentHTML('afterend','<div class="cariw" style="max-width:720px;margin:auto;padding:10px 14px 0"><input id="cariNo" placeholder="Nomor pesanan lalu Enter, atau cari meja / nama / menu…" autocomplete="off" enterkeyhint="search"><button id="scanK" class="q" type="button" aria-label="Pindai QR pesanan" title="Pindai QR pesanan" onclick="pindaiQR()">📷</button><small id="cariInfo"></small></div>');
     const el=document.getElementById('cariNo');
     el.oninput=()=>{cariTeks=/^(?:PESANAN-|#)?\d+$/i.test(el.value.trim())?'':el.value.trim().toLowerCase();muat()};
     el.onkeydown=e=>{
