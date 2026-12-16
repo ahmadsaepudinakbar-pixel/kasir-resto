@@ -349,6 +349,11 @@ new MutationObserver(()=>{
   });
 }).observe(document.documentElement,{childList:true,subtree:true});
 </script>
+<style>
+@media screen and (min-width:900px){body.kh .tabK [data-t=menu]{display:none}}
+body.kh.td .tabK [data-t=siap]{display:none}
+@media screen and (max-width:640px){body.kh:not(.td) .tabK [data-t=menu]{grid-column:1/-1;order:-1}}
+</style>
 </head>
 <body>
 <header id="judul">Kasir Resto Kalensari</header>
@@ -797,13 +802,15 @@ function tandaiCari(){
 let kTab='belum', nSiap=0, riwayat=[], riwayatNo=0, shiftAkhir=null, batasShift=null;
 const PIK={monitor:'M3 4h18v12H3zM8 20h8M12 16v4',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',dome:'M3 17h18M5 17a7 7 0 0 1 14 0M12 6V4M10 4h4',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',refresh:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',cash:'M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v4M18 10v4',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-4M14 18h2',printer:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',x:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6',check:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',pesanan:'M7 3v7a2 2 0 0 0 2 2v9M7 3v7M11 3v7M17 3c-2 2-2 6 0 8v10',meja:'M4 9h16M6 9v11M18 9v11M5 9l1-4h12l1 4',laporan:'M5 20V10M12 20V4M19 20v-7',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',kasir:'M6 4h12v5H6zM4 9h16v10H4zM8 13h2M12 13h2M16 13h.01'};
 const ic=(k,z=18)=>`<svg class="ic" viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PIK[k]}"/></svg>`;
-const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers'};
+const IKT={belum:'receipt',siap:'dome',riwayat:'clock',tutup:'layers',menu:'dome'};
+const tanpaDapur=()=>localStorage.getItem('tanpa_dapur')==='1';
+function setTanpaDapur(v){localStorage.setItem('tanpa_dapur',v?'1':'0');document.body.classList.toggle('td',v)}
 let cariTeks='';
 const cocokK=o=>!cariTeks||[lokasi(o),o.nama,...(o.items||[]).map(i=>i.nama)].join(' ').toLowerCase().includes(cariTeks);
 function khAktif(){const t=kTab==='riwayat'?'riwayat':kTab==='laporan'?'laporan':kTab==='meja'?'meja':kTab==='menu'?'menu':kTab==='pengaturan'?'pengaturan':'belum';document.querySelectorAll('#khSide [data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===t))}
 function togPengaturan(){gantiTab('pengaturan')}
 function kasirUI(nama){
-  document.body.classList.add('kh');
+  document.body.classList.add('kh');document.body.classList.toggle('td',tanpaDapur());
   judul.innerHTML=`<div class="kh-t">${ic('kasir',40)}<div><b>Layar Kasir</b><small>Kelola pesanan pelanggan restoran</small></div></div><div class="kh-r"><span class="kh-jam" id="khJam"></span><button class="q" onclick="bukaAbsen()">${ic('clock')} Absen</button><button class="q" onclick="keluar()">${ic('user')} ${esc(nama||'Kasir')} · Keluar</button></div>`;
   document.body.insertAdjacentHTML('afterbegin',`<aside id="khSide"><div class="lg i i-logoresto" role="img" aria-label="Kalensari Kasir Resto"></div><nav>
    <a href="#" data-t="belum" onclick="gantiTab('belum');return false">${ic('kasir',22)} Layar Kasir</a>
@@ -911,7 +918,7 @@ async function kirimAbsen(jenis,lat,lng){
   if(r.error)return absenGagal(r.error.message,jenis);
   absenTampil(`<h2>Absen ${jenis} tercatat ✓</h2><p>Pukul <b>${jamW(Date.now())} WIB</b>.</p><button onclick="bukaAbsen()">Selesai</button>`);
 }
-const TABK=[['belum','Belum Bayar'],['siap','Siap Diambil'],['riwayat','Riwayat'],['tutup','Tutup Kasir']];
+const TABK=[['belum','Belum Bayar'],['siap','Siap Diambil'],['riwayat','Riwayat'],['tutup','Tutup Kasir'],['menu','Pesan']];
 const caraK=o=>(o.cara_bayar||(o.metode==='qr'?'qris':'tunai'))==='qris'?'QRIS':'Tunai';
 const jamK=o=>new Date(o.dibuat).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
 function tabsKasir(){
@@ -980,7 +987,10 @@ function kasirMenuBar(){
 // ---------- Tab Pengaturan kasir (layar sendiri) ----------
 function muatPengaturan(){
   const on=lpMenuAktif(),pn=document.getElementById('lpPanel'),pv=pn&&!pn.classList.contains('t');
-  app.innerHTML=`<div class="box"><h3 style="margin-top:0">Printer</h3><div id="pgPrinter"></div></div>
+  app.innerHTML=`<div class="box"><h3 style="margin-top:0">Dapur</h3>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:22px;height:22px;margin:0;flex:none" ${tanpaDapur()?'checked':''} onchange="setTanpaDapur(this.checked)"><span>Tanpa layar dapur</span></label>
+    <small>Pesanan otomatis dianggap selesai setelah dibayar, dan tab Siap Diambil disembunyikan. Berlaku di perangkat ini saja.</small></div>
+   <div class="box"><h3 style="margin-top:0">Printer</h3><div id="pgPrinter"></div></div>
    <div class="box"><h3 style="margin-top:0">Layar pelanggan</h3>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span>Menu di layar pelanggan: ${on?'<b style="color:#14803f">sedang ditampilkan</b>':'<b>tidak ditampilkan</b>'}</span><button class="${on?'q':''}" onclick="lpMenuToggle()">${on?'Sembunyikan menu':'Tampilkan menu'}</button></div>
     <p style="margin:10px 0 6px;display:flex;gap:8px;flex-wrap:wrap"><button class="q" onclick="lpBuka('p')">Buka layar pelanggan</button><button class="q" onclick="lpBuka('a')">Buka display antrian</button></p>
@@ -1308,7 +1318,7 @@ async function bayar(id,cara){const o=data.find(x=>x.id===id);
   let r=await db.from('pesanan').update({lunas:true,cara_bayar:cara}).eq('id',id);
   // database lama belum punya kolom cara_bayar: tetap catat lunas, beri tahu kasir
   if(r.error&&/cara_bayar/.test(r.error.message)){r=await db.from('pesanan').update({lunas:true}).eq('id',id);alert('Lunas tersimpan, tapi cara bayar belum bisa dicatat. Jalankan tahap1.sql di Supabase.')}
-  cek(r);lpLunas(o,cara);strukAkhir=o;if(pg.cetak_kasir==='ya')cetak(o,'struk');muat()}
+  cek(r);if(!r.error&&tanpaDapur())cek(await db.from('pesanan').update({diambil:true}).eq('id',id));lpLunas(o,cara);strukAkhir=o;if(pg.cetak_kasir==='ya')cetak(o,'struk');muat()}
 // Kotak ini tetap ada untuk mencetak struk manual atau mengulang
 let strukAkhir=null;
 function tutupStruk(){strukAkhir=null;muat()}
