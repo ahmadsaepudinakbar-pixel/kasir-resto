@@ -70,6 +70,7 @@ function gambar(){
         <select aria-label="Paket">${Object.entries(PAKET).map(([k,[n]])=>`<option value="${k}"${r.paket===k?' selected':''}>${n}</option>`).join('')}</select>
         <select aria-label="Lama">${[1,3,6,12].map(b=>`<option value="${b}">${b} bulan</option>`).join('')}</select>
         <button class="utama" data-a="perpanjang">Perpanjang</button>
+        <button data-a="samakan">Samakan jatuh tempo</button>
         <button data-a="${r.diblokir?'buka':'blokir'}">${r.diblokir?'Buka blokir':'Blokir'}</button>
       </div></article>`}).join('')||'<p class="mute">Tidak ada resto yang cocok.</p>';
 }
@@ -78,10 +79,37 @@ async function muat(){
   if(r.error){$('isi').hidden=true;return pesan(r.error.message)}
   DATA=r.data;$('isi').hidden=false;gambar();
 }
+// Cabang membayar sisa hari sampai jatuh tempo pusat; hari yang masih aktif di cabang tidak ditagih
+function tagihanSisa(harga,diskon,sampaiPusat,sampaiCabang,kini=Date.now()){
+  const hari=Math.ceil((new Date(sampaiPusat)-Math.max(kini,new Date(sampaiCabang)))/864e5);
+  return {hari,bulanan:Math.round(harga*(100-diskon)/100),bayar:Math.round(harga*(100-diskon)/100*hari/30)};
+}
+async function samakan(d,paket,tombol){
+  const kode=(prompt(`Kode resto PUSAT untuk cabang "${d.nama}":`)||'').trim().toLowerCase();
+  if(!kode)return;
+  const p=DATA.find(x=>x.kode===kode);
+  if(!p)return pesan('Kode resto pusat tidak ditemukan.');
+  if(p.id===d.id)return pesan('Pusat dan cabang tidak boleh sama.');
+  if(d.diblokir||p.diblokir)return pesan('Buka blokir dulu.');
+  if(!p.aktif_sampai||new Date(p.aktif_sampai)<=Date.now())return pesan('Masa aktif pusat habis atau tanpa batas.');
+  if(!d.aktif_sampai||new Date(d.aktif_sampai)>=new Date(p.aktif_sampai))return pesan('Masa aktif cabang sudah sama atau lebih panjang dari pusat.');
+  const isian=prompt('Diskon cabang (%)','0');
+  if(isian===null)return;
+  const diskon=Number(isian);
+  if(!(diskon>=0&&diskon<=100))return pesan('Diskon harus 0 sampai 100.');
+  const t=tagihanSisa(PAKET[paket][1],diskon,p.aktif_sampai,d.aktif_sampai), rp=n=>'Rp'+n.toLocaleString('id-ID');
+  const tgl=new Date(p.aktif_sampai).toLocaleDateString('id-ID',{dateStyle:'long'});
+  if(!confirm(`${d.nama}, paket ${PAKET[paket][0]}\nDisamakan dengan ${p.nama}: ${tgl}\nTagih sekarang (${t.hari} hari): ${rp(t.bayar)}\nSetelah itu: ${rp(t.bulanan)} per bulan\n\nSudah dibayar? Tekan OK untuk menyimpan.`))return;
+  tombol.disabled=true;pesan();
+  const r=await db.rpc('sa_samakan',{p_id:String(d.id),p_pusat:kode,p_paket:paket});
+  if(r.error){tombol.disabled=false;return pesan('Gagal: '+r.error.message)}
+  await muat();pesan('Jatuh tempo sudah disamakan.');
+}
 $('daftar').onclick=async e=>{
   const aksi=e.target.dataset.a;if(!aksi)return;
   const kartu=e.target.closest('article'), d=DATA.find(x=>String(x.id)===kartu.dataset.id);
   const [paket,bulan]=[...kartu.querySelectorAll('select')].map(s=>s.value);
+  if(aksi==='samakan')return samakan(d,paket,e.target);
   const tanya={perpanjang:`Perpanjang ${d.nama} dengan paket ${PAKET[paket][0]} selama ${bulan} bulan?`,blokir:`Blokir ${d.nama}?`,buka:`Buka blokir ${d.nama}?`}[aksi];
   if(!confirm(tanya))return;
   e.target.disabled=true;pesan();
