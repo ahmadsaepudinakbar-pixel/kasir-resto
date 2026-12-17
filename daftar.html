@@ -7,12 +7,14 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 .polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}[hidden]{display:none}
 </style></head><body><main>
 <h1>Daftar <span>NINARESTO</span></h1>
-<section id="masuk" hidden><p>Coba gratis 7 hari. Masuk dengan Google, tanpa membuat kata sandi.</p><button id="google">Daftar dengan Google</button></section>
+<section id="masuk" hidden><p>Coba gratis 7 hari. Masuk dengan Google, lalu buat kata sandi untuk masuk aplikasi.</p><button id="google">Daftar dengan Google</button></section>
 <form id="isi" hidden><p id="email"></p>
 <label>Nama resto<input id="nama" required minlength="3" maxlength="60"></label>
 <label>Kode resto<input id="kode" required pattern="[a-z0-9\-]{3,30}" maxlength="30" autocapitalize="none"></label><small>Dipakai di alamat menu. Huruf kecil, angka, atau tanda -.</small>
 <label>Nomor WhatsApp<input id="hp" type="tel" required placeholder="081234567890"></label>
-<button id="buat">Buat resto</button></form>
+<div id="dSandi"><label>Kata sandi (untuk masuk aplikasi)<input id="dS1" type="password" autocomplete="new-password" minlength="6"></label>
+  <label>Ulangi kata sandi<input id="dS2" type="password" autocomplete="new-password" minlength="6"></label></div>
+  <button id="buat">Buat resto</button></form>
 <section id="sudah" hidden><p id="info"></p><p><a href="admin-resto.html">Buka panel admin</a></p></section>
 <button id="keluar" class="polos" hidden>Keluar</button>
 <p id="pesan" role="alert"></p>
@@ -28,7 +30,7 @@ async function tampil(){
   $('keluar').hidden=false;
   const r=await db.from('staf').select('resto_id').eq('user_id',session.user.id).maybeSingle();
   if(r.error)return pesan('Gagal memeriksa akun: '+r.error.message);
-  if(!r.data){$('email').textContent='Masuk sebagai '+session.user.email;$('isi').hidden=false;return}
+  if(!r.data){$('email').textContent='Masuk sebagai '+session.user.email;$('isi').hidden=false;$('dSandi').hidden=((session.user.app_metadata.providers)||[]).includes('email');return}
   const t=await db.from('resto').select('nama,kode,aktif_sampai').eq('id',r.data.resto_id).single();
   if(t.error)return pesan('Gagal memuat resto: '+t.error.message);
   const d=t.data.aktif_sampai;
@@ -39,7 +41,15 @@ $('google').onclick=async()=>{const r=await db.auth.signInWithOAuth({provider:'g
 let diubah=false;
 $('kode').oninput=()=>diubah=true;
 $('nama').oninput=e=>{if(!diubah)$('kode').value=e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)};
-$('isi').onsubmit=async e=>{e.preventDefault();pesan();$('buat').disabled=true;
+$('isi').onsubmit=async e=>{e.preventDefault();pesan();
+  const perlu=!$('dSandi').hidden,s=$('dS1').value;
+  if(perlu&&s.length<6)return pesan('Kata sandi minimal 6 karakter.');
+  if(perlu&&s!==$('dS2').value)return pesan('Kata sandi tidak sama.');
+  $('buat').disabled=true;
+  if(perlu){
+    const u=await db.auth.updateUser({password:s});
+    if(u.error&&u.error.code!=='same_password'){$('buat').disabled=false;return pesan('Gagal menyimpan sandi: '+u.error.message)}
+  }
   const r=await db.rpc('daftar_resto',{p_nama:$('nama').value,p_kode:$('kode').value,p_hp:$('hp').value.replace(/[\s.-]/g,'')});
   $('buat').disabled=false;if(r.error)return pesan(r.error.message);tampil()};
 $('keluar').onclick=async()=>{await db.auth.signOut();location.reload()};

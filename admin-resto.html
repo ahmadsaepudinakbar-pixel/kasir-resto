@@ -91,17 +91,22 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 </head>
 <body>
 <div class="card" id="login" style="margin-inline:auto">
-  <h2>Masuk Admin</h2>
-  <button class="pill ok" id="google">Masuk / daftar dengan Google</button>
-  <p class="mute">Akun lama: cukup isi kata sandi.</p>
+  <h2 id="lJudul">Masuk Admin</h2>
+  <button class="pill" id="google" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775"><img src="icons/google.png" alt="" width="20" height="20" onerror="this.remove()">Lanjut dengan Google</button>
+  <p class="mute" style="text-align:center;margin:12px 0">atau pakai email</p>
+  <label>Email<input id="em" type="email" autocomplete="username" autocapitalize="none"></label>
   <label>Kata sandi<input id="pw" type="password" autocomplete="current-password"></label>
-  <button class="pill ok" id="masuk">Masuk</button><p id="er" role="alert" style="color:var(--red);margin-top:8px"></p>
+  <button class="pill ok" id="masuk" style="width:100%">Masuk</button>
+  <p id="er" role="alert" style="color:var(--red);margin-top:8px"></p>
+  <button class="pill" id="ganti" style="width:100%">Daftar resto baru</button>
 </div>
 <div class="card" id="daftar" style="margin-inline:auto" hidden>
   <h2>Daftarkan resto</h2>
   <label>Nama resto<input id="dNama" maxlength="60"></label>
   <label>Kode resto (untuk link, contoh: warung-asep)<input id="dKode" maxlength="30" autocapitalize="none"></label>
   <label>Nomor WhatsApp<input id="dHp" inputmode="tel" maxlength="16"></label>
+  <div id="dSandi"><label>Kata sandi (untuk masuk aplikasi)<input id="dS1" type="password" autocomplete="new-password" minlength="6"></label>
+  <label>Ulangi kata sandi<input id="dS2" type="password" autocomplete="new-password" minlength="6"></label></div>
   <button class="pill ok" id="dKirim">Daftar</button> <button class="pill" id="dBatal">Ganti akun</button>
   <p id="dEr" role="alert" style="color:var(--red);margin-top:8px"></p>
 </div>
@@ -626,7 +631,7 @@ async function mulai(){
   if(session){
     const r=await db.from('staf').select('peran,resto_id,resto:resto_id(kode,nama,aktif_sampai)').eq('user_id',session.user.id).maybeSingle();
     if(r.error)$('er').textContent='Gagal memuat akun: '+r.error.message;
-    else if(!r.data){$('login').hidden=true;$('app').hidden=true;$('daftar').hidden=false;return}
+    else if(!r.data){$('dSandi').hidden=((session.user.app_metadata.providers)||[]).includes('email');$('login').hidden=true;$('app').hidden=true;$('daftar').hidden=false;return}
     else if(r.data.peran!=='admin')$('er').textContent='Akun ini bukan admin.';
     else SAYA=r.data;
   }
@@ -639,14 +644,37 @@ async function mulai(){
   ikon();buatQr();dashboard();
   jalan=jalan||setInterval(()=>{if(!$('dash').hidden)dashboard()},10000);
 }
+let baru=false;
+$('ganti').onclick=()=>{
+  baru=!baru;$('er').textContent='';
+  $('lJudul').textContent=baru?'Daftar Resto Baru':'Masuk Admin';
+  $('masuk').textContent=baru?'Buat akun':'Masuk';
+  $('ganti').textContent=baru?'Sudah punya akun? Masuk':'Daftar resto baru';
+  $('pw').autocomplete=baru?'new-password':'current-password';
+};
 $('masuk').onclick=async()=>{
-  const r=await db.auth.signInWithPassword({email:ADMIN,password:$('pw').value});
-  if(r.error)return $('er').textContent='Gagal masuk: '+r.error.message;
+  const email=$('em').value.trim(),password=$('pw').value,info=t=>$('er').textContent=t;
+  if(baru&&(!email||password.length<6))return info('Isi email dan kata sandi minimal 6 karakter.');
+  if(!password)return info('Isi kata sandi.');
+  info('');$('masuk').disabled=true;
+  // Email kosong saat masuk = akun admin lama resto pertama
+  const r=baru?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}})
+              :await db.auth.signInWithPassword({email:email||ADMIN,password});
+  $('masuk').disabled=false;
+  if(r.error)return info((baru?'Gagal daftar: ':'Gagal masuk: ')+r.error.message);
+  if(!r.data.session)return info('Cek email Anda untuk konfirmasi. Kalau sudah pernah daftar, silakan masuk.');
   $('pw').value='';mulai();
 };
 $('google').onclick=async()=>{const r=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(r.error)$('er').textContent=r.error.message};
 $('dKirim').onclick=async()=>{
-  $('dKirim').disabled=true;$('dEr').textContent='';
+  const info=t=>$('dEr').textContent=t,perlu=!$('dSandi').hidden,s=$('dS1').value;
+  if(perlu&&s.length<6)return info('Kata sandi minimal 6 karakter.');
+  if(perlu&&s!==$('dS2').value)return info('Kata sandi tidak sama.');
+  $('dKirim').disabled=true;info('');
+  if(perlu){
+    const u=await db.auth.updateUser({password:s});
+    if(u.error&&u.error.code!=='same_password'){$('dKirim').disabled=false;return info('Gagal menyimpan sandi: '+u.error.message)}
+  }
   const r=await db.rpc('daftar_resto',{p_nama:$('dNama').value,p_kode:$('dKode').value,p_hp:$('dHp').value.replace(/[\s-]/g,'')});
   $('dKirim').disabled=false;
   if(r.error)return $('dEr').textContent=r.error.message;
