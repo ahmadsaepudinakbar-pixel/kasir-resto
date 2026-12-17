@@ -1,0 +1,13 @@
+[Unit]
+Description=Pembayaran NINARESTO
+After=network.target
+
+[Service]
+User=kalensari
+WorkingDirectory=/home/kalensari/ninaresto-bayar
+EnvironmentFile=/home/kalensari/ninaresto-bayar/bayar.env
+ExecStart=/usr/bin/env node bayar.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
