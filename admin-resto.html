@@ -465,7 +465,7 @@ async function panggil(body){
 async function daftarStaf(){
   const r=await panggil({aksi:'daftar'});
   if(r.error){$('staf').textContent=r.error;return}
-  $('staf').innerHTML=r.staf.map(s=>`<div class="act"><div><b>${esc(s.nama)}</b><div class="mute">${PERAN[s.peran]}, shift ${esc(s.shift)}</div></div><button class="pill" style="margin-left:auto" data-id="${s.id}" data-n="${esc(s.nama)}">Hapus</button></div>`).join('')||'Belum ada staf.';
+  $('staf').innerHTML=`<p class="mute">Staf masuk dengan kode resto <b>${esc(SAYA.resto.kode)}</b>, nama, dan sandi.</p>`+(r.staf.map(s=>`<div class="act"><div><b>${esc(s.nama)}</b><div class="mute">${PERAN[s.peran]}, shift ${esc(s.shift)}</div></div><button class="pill" style="margin-left:auto" data-id="${s.id}" data-n="${esc(s.nama)}">Hapus</button></div>`).join('')||'Belum ada staf.');
 }
 $('staf').onclick=async e=>{
   const {id,n}=e.target.dataset;

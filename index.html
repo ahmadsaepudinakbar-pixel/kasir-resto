@@ -1633,13 +1633,17 @@ function pilihPeran(){
 function peran(k){
   if(k==='admin')return location.href='admin-resto.html';
   const R=ROLES[k];
-  kerangkaStaf(`<h2><span class="i i-${IKON[k]} ic2"></span>${R[0]}</h2>${k==='admin'?'':'<input id="us" placeholder="Nama staf" autocomplete="username">'}<input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><div class="aks"><button id="masuk" class="rl ${k}" style="justify-content:center">Masuk</button><button class="q" onclick="pilihPeran()">Kembali</button></div><p><small id="er"></small></p>`);
-  const go=async()=>{const s=document.getElementById('us')?.value.toLowerCase().replace(/[^a-z0-9]/g,'');
-    const r=await db.auth.signInWithPassword({email:s?s+'@staf.resto.asep':R[1],password:pw.value});
-    if(r.error)return er.textContent='Nama atau sandi salah';
+  kerangkaStaf(`<h2><span class="i i-${IKON[k]} ic2"></span>${R[0]}</h2><input id="kr" placeholder="Kode resto" autocapitalize="none" autocomplete="off"><input id="us" placeholder="Nama staf" autocomplete="username"><input id="pw" type="password" placeholder="Sandi" autocomplete="current-password"><div class="aks"><button id="masuk" class="rl ${k}" style="justify-content:center">Masuk</button><button class="q" onclick="pilihPeran()">Kembali</button></div><p><small id="er"></small></p>`);
+  try{kr.value=RESTO||localStorage.getItem('kode_resto')||''}catch(e){kr.value=RESTO}
+  const go=async()=>{const s=us.value.toLowerCase().replace(/[^a-z0-9]/g,''), kode=kr.value.toLowerCase().replace(/[^a-z0-9-]/g,'')||'utama';
+    // Akun umum (tanpa nama) hanya milik resto pertama
+    if(!s&&kode!=='utama')return er.textContent='Isi nama staf';
+    const r=await db.auth.signInWithPassword({email:s?s+(kode==='utama'?'':'.'+kode)+'@staf.resto.asep':R[1],password:pw.value});
+    if(r.error)return er.textContent='Kode resto, nama, atau sandi salah';
     const u=r.data.user;
     const me=await akunSaya();
     if(!me||(me.peran!==k&&me.peran!=='admin')){await db.auth.signOut();return er.textContent='Akun ini bukan untuk '+R[0]}
+    try{localStorage.setItem('kode_resto',me.resto?.kode||kode)}catch(e){}
     location.href=location.pathname+'?layar='+k};
   masuk.onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};pw.focus();
 }
@@ -1692,7 +1696,7 @@ async function tabMenu(el){
 function tabQR(el){
   const b=location.origin+location.pathname;
   el.innerHTML=`<div class="box"><b>Alamat layar</b>${[['Kasir','?layar=kasir'],['Dapur makanan','?layar=makanan'],['Dapur minuman','?layar=minuman'],['Pelayan','?layar=pelayan'],['Admin','?layar=admin'],['Masuk staf (QR di bawah)','?layar=staf'],['Pesan drive thru','?mode=dt']].map(([n,u])=>`<div class="row"><span>${n}</span><a href="${b+u}">${u}</a></div>`).join('')}</div><div class="box" id="qrstaf"><h3>QR Masuk Staf</h3><small>Tempel di area staf saja. Tetap butuh sandi.</small></div><div id="qrbox"></div>`;
-  new QRCode(qrstaf,{text:b+'?layar=staf',width:200,height:200});
+  new QRCode(qrstaf,{text:b+'?layar=staf'+(RESTO?'&resto='+RESTO:''),width:200,height:200});
   qr(qrbox);
 }
 async function tabLap(el){
