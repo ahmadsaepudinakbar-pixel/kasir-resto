@@ -136,8 +136,11 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <label>Paket<select id="pkPaket"><option value="warung|75000">Warung - Rp75.000/bulan (admin dan kasir)</option><option value="resto|150000">Resto - Rp150.000/bulan (5 akun)</option><option value="besar|250000">Resto Besar - Rp250.000/bulan (10 akun)</option></select></label>
       <label>Lama<select id="pkBulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label>
       <p>Total: <b id="pkTotal"></b></p>
-      <a class="pill ok" id="pkWa" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>
-      <p class="mute">Kami kirim QRIS lewat WhatsApp. Setelah membayar, kirim bukti bayar di obrolan yang sama. Masa aktif diperpanjang setelah pembayaran dicek.</p>
+      <button class="pill ok" id="pkQris">Bayar dengan QRIS</button>
+      <div id="pkQr" style="background:#fff;padding:12px;width:max-content;margin:12px 0" hidden></div>
+      <p id="pkInfo" role="status"></p>
+      <a class="pill" id="pkWa" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>
+      <p class="mute">Bayar dengan QRIS memperpanjang masa aktif otomatis. Kalau bermasalah, pesan lewat WhatsApp.</p>
     </div>
     <div class="card" data-s="akun"><h2>Ubah Kata Sandi</h2>
       <label>Kata sandi baru<input id="gS1" type="password" autocomplete="new-password"></label>
@@ -550,13 +553,43 @@ function buka(sub){
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
   if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi')muatAbsensi();else if(sub==='akun')muatPaket();else if(!sub)dashboard();
 }
+const BAYAR='https://bayar.kalensari.web.id';
+let pantau;
+async function panggilBayar(jalur,opsi={}){
+  const {data:{session}}=await db.auth.getSession();
+  const r=await fetch(BAYAR+jalur,{...opsi,headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Server pembayaran tidak menjawab.');
+  return d;
+}
+function bersihQr(){clearInterval(pantau);$('pkQr').hidden=true;$('pkQr').innerHTML='';$('pkInfo').textContent=''}
+async function bayarQris(){
+  bersihQr();$('pkQris').disabled=true;$('pkInfo').textContent='Membuat QR…';
+  try{
+    const [paket]=$('pkPaket').value.split('|');
+    const d=await panggilBayar('/bayar/qris',{method:'POST',body:JSON.stringify({paket,bulan:+$('pkBulan').value})});
+    if(d.qr){$('pkQr').hidden=false;new QRCode($('pkQr'),{text:d.qr,width:240,height:240})}
+    else if(d.gambar){$('pkQr').hidden=false;$('pkQr').innerHTML=`<a href="${esc(d.gambar)}" target="_blank" rel="noopener">Buka QR pembayaran</a>`}
+    else throw new Error('QR tidak diterima.');
+    $('pkInfo').textContent=`Scan untuk membayar ${rp(d.jumlah)}. QR berlaku sekitar 5 menit.`;
+    const batas=Date.now()+6*60000;
+    pantau=setInterval(async()=>{
+      try{
+        const s=await panggilBayar('/bayar/status?ref='+encodeURIComponent(d.ref));
+        if(s.status==='lunas'){bersihQr();await muatPaket();$('pkInfo').textContent='Pembayaran diterima. Terima kasih!';return}
+      }catch(e){}
+      if(Date.now()>batas){bersihQr();$('pkInfo').textContent='QR sudah kedaluwarsa. Tekan tombol untuk membuat yang baru. Kalau sudah membayar, muat ulang halaman ini.'}
+    },6000);
+  }catch(e){$('pkInfo').textContent=e.message==='Failed to fetch'?'Server pembayaran belum bisa dihubungi. Pakai WhatsApp dulu.':e.message}
+  $('pkQris').disabled=false;
+}
 function hitungPaket(){
   const [p,h]=$('pkPaket').value.split('|'),b=+$('pkBulan').value;
   $('pkTotal').textContent=rp(h*b);
   $('pkWa').href='https://wa.me/6282114541041?text='+encodeURIComponent(`Halo, saya ingin memperpanjang NINARESTO.\nKode resto: ${SAYA.resto.kode}\nPaket: ${p}\nLama: ${b} bulan\nTotal: ${rp(h*b)}`);
 }
 async function muatPaket(){
-  $('pkPaket').onchange=$('pkBulan').onchange=hitungPaket;hitungPaket();
+  $('pkPaket').onchange=$('pkBulan').onchange=()=>{bersihQr();hitungPaket()};$('pkQris').onclick=bayarQris;hitungPaket();
   const r=await db.from('resto').select('paket,aktif_sampai').eq('id',SAYA.resto_id).single();
   if(r.error)return $('pkStatus').textContent='Gagal memuat paket: '+r.error.message;
   const d=r.data.aktif_sampai,sisa=d?Math.ceil((new Date(d)-Date.now())/864e5):null;
