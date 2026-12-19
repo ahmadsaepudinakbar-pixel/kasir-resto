@@ -105,6 +105,15 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 <style>#pvStruk{box-sizing:content-box;text-align:left;white-space:pre;overflow-x:auto;max-width:calc(100% - 24px);font-size:11px}</style>
 <style>#pvBingkai{width:274px;height:564px;margin:auto;border:5px solid #000;border-radius:24px;overflow:hidden;background:#fff}#pvWeb{width:360px;height:750px;border:0;transform:scale(.7334);transform-origin:0 0;pointer-events:none}</style>
 <style>.tamp h3{margin:18px 0 6px;font-size:16px}.tamp details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.tamp summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}.tamp details[open] summary{margin-bottom:8px}.tamp input[type=color]{height:46px;padding:4px;cursor:pointer}.tamp input[type=range]{padding:0;border:0;background:none}.tamp .aksiT{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.pv details{margin-top:10px}.pv summary{cursor:pointer}@media(min-width:901px){.pv{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}</style>
+<style>
+#lap>.card:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#lap>.card:first-child>*{margin:0}
+#lap>.card:first-child>p,#lap>.card:first-child>.mute{flex-basis:100%}
+#lap label{display:inline-flex;align-items:center;gap:8px;margin:0}
+#lap input[type=date]{width:auto;min-width:170px}
+#lap td:not(:first-child),#lap th:not(:first-child){text-align:right}
+@media(min-width:1100px){#lap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}#lap>:first-child,#lap>:not(.card){grid-column:1/-1}}
+</style>
 </head>
 <body>
 <div class="card" id="login" style="margin-inline:auto">
