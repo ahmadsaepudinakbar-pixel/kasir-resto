@@ -104,6 +104,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 </style>
 <style>#pvStruk{box-sizing:content-box;text-align:left;white-space:pre;overflow-x:auto;max-width:calc(100% - 24px);font-size:11px}</style>
 <style>#pvBingkai{width:274px;height:564px;margin:auto;border:5px solid #000;border-radius:24px;overflow:hidden;background:#fff}#pvWeb{width:360px;height:750px;border:0;transform:scale(.7334);transform-origin:0 0;pointer-events:none}</style>
+<style>.tamp h3{margin:18px 0 6px;font-size:16px}.tamp details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.tamp summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}.tamp details[open] summary{margin-bottom:8px}.tamp input[type=color]{height:46px;padding:4px;cursor:pointer}.tamp input[type=range]{padding:0;border:0;background:none}.tamp .aksiT{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.pv details{margin-top:10px}.pv summary{cursor:pointer}@media(min-width:901px){.pv{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}</style>
 </head>
 <body>
 <div class="card" id="login" style="margin-inline:auto">
@@ -182,20 +183,43 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="gSimpan">Simpan kata sandi</button><p id="gEr" role="alert" style="margin-top:8px"></p>
       <p class="mute"><a href="privasi.html" target="_blank">Kebijakan privasi</a></p>
     </div>
-    <div class="dua" data-s="tampilan"><div class="card"><h2>Nama, Logo, dan Tema</h2>
+    <div class="dua" data-s="tampilan"><div class="card tamp"><h2>Atur Tampilan</h2>
+      <p class="mute">Ubah di sini, hasilnya langsung terlihat di <b>Pratinjau</b> sebelah kanan. Tekan <b>Simpan tampilan</b> di bawah kalau sudah cocok.</p>
+      <h3>1. Identitas resto</h3>
       <label>Nama resto<input id="tNama" maxlength="40" placeholder="Resto Kalensari"></label>
-      <label>Logo (PNG transparan)<input id="tLogo" type="file" accept="image/*"></label>
-      <label>Gambar background (halaman pelanggan dan masuk staf)<input id="tLatar" type="file" accept="image/*"></label>
-      <label>Alamat (tercetak di struk)<input id="tAlamat" maxlength="100"></label>
-      <label>Nomor HP (tercetak di struk)<input id="tHp" maxlength="20" inputmode="tel"></label>
-      <label>Tema warna<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option><option value="pedas">Seblak &amp; Pedas (template)</option><option value="kopi">Kedai Kopi (template)</option><option value="bakso">Bakso &amp; Mie Ayam (template)</option><option value="minuman">Minuman Kekinian (template)</option><option value="nasi">Warung Nasi (template)</option></select></label>
-      <h3 style="margin:14px 0 6px">Atur logo</h3><label>Ukuran logo (%): <b id="gUkN">100</b><input id="gUk" type="range" min="50" max="160" value="100"></label><label>Posisi logo<select id="gPos"><option value="">Asli</option><option value="kiri">Kiri</option><option value="tengah">Tengah</option><option value="kanan">Kanan</option></select></label><h3 style="margin:14px 0 6px">Atur latar</h3><label>Zoom gambar (%): <b id="gZoomN">100</b><input id="gZoom" type="range" min="100" max="200" value="100"></label><label>Geser kiri-kanan: <b id="gXN">50</b><input id="gX" type="range" min="0" max="100" value="50"></label><label>Geser atas-bawah: <b id="gYN">50</b><input id="gY" type="range" min="0" max="100" value="50"></label><label>Terang (-) / gelap (+): <b id="gGelapN">0</b><input id="gGelap" type="range" min="-70" max="70" value="0"></label><label style="display:flex;gap:8px;align-items:center"><input id="gPakai" type="checkbox" style="width:auto;margin:0">Pakai warna latar sendiri (bila tanpa gambar)</label><label>Warna 1<input id="gW1" type="color" value="#9d0f1b"></label><label>Warna 2 (samakan dengan warna 1 untuk polos)<input id="gW2" type="color" value="#4a070d"></label><button type="button" id="gAsli">Kembalikan pengaturan asli</button>
-      <button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" id="tHapus">Pakai logo asli</button> <button class="pill" id="tHapusLatar">Pakai background asli</button><p id="tInfo" role="status" style="margin-top:8px"></p>
+      <label>Alamat <small class="mute">(tercetak di struk)</small><input id="tAlamat" maxlength="100"></label>
+      <label>Nomor HP <small class="mute">(tercetak di struk)</small><input id="tHp" maxlength="20" inputmode="tel"></label>
+      <h3>2. Warna</h3>
+      <label>Pilih tema<select id="tTema"><option value="">Asli</option><option value="merah">Merah</option><option value="hijau">Hijau</option><option value="biru">Biru</option><option value="ungu">Ungu</option><option value="hitam">Hitam Emas</option><option value="pedas">Seblak &amp; Pedas (template)</option><option value="kopi">Kedai Kopi (template)</option><option value="bakso">Bakso &amp; Mie Ayam (template)</option><option value="minuman">Minuman Kekinian (template)</option><option value="nasi">Warung Nasi (template)</option></select></label>
+      <details><summary>3. Logo</summary>
+        <label>Unggah logo <small class="mute">(PNG transparan)</small><input id="tLogo" type="file" accept="image/*"></label>
+        <label>Ukuran logo: <b id="gUkN">100</b>%<input id="gUk" type="range" min="50" max="160" value="100"></label>
+        <label>Posisi logo<select id="gPos"><option value="">Asli</option><option value="kiri">Kiri</option><option value="tengah">Tengah</option><option value="kanan">Kanan</option></select></label>
+        <button class="pill" id="tHapus" type="button">Pakai logo asli</button>
+      </details>
+      <details><summary>4. Gambar latar</summary>
+        <p class="mute">Latar halaman pelanggan dan halaman masuk staf.</p>
+        <label>Unggah gambar latar<input id="tLatar" type="file" accept="image/*"></label>
+        <label>Perbesar gambar: <b id="gZoomN">100</b>%<input id="gZoom" type="range" min="100" max="200" value="100"></label>
+        <label>Geser ke kiri / kanan: <b id="gXN">50</b><input id="gX" type="range" min="0" max="100" value="50"></label>
+        <label>Geser ke atas / bawah: <b id="gYN">50</b><input id="gY" type="range" min="0" max="100" value="50"></label>
+        <label>Terang (−) / gelap (+): <b id="gGelapN">0</b><input id="gGelap" type="range" min="-70" max="70" value="0"></label>
+        <button class="pill" id="tHapusLatar" type="button">Pakai background asli</button>
+      </details>
+      <details><summary>5. Warna latar sendiri <small class="mute">(kalau tanpa gambar)</small></summary>
+        <label style="display:flex;gap:8px;align-items:center"><input id="gPakai" type="checkbox" style="width:auto;margin:0">Pakai warna latar sendiri</label>
+        <label>Warna atas<input id="gW1" type="color" value="#9d0f1b"></label>
+        <label>Warna bawah <small class="mute">(samakan dengan warna atas untuk polos)</small><input id="gW2" type="color" value="#4a070d"></label>
+      </details>
+      <div class="aksiT"><button class="pill ok" id="tSimpan" disabled>Simpan tampilan</button> <button class="pill" type="button" id="gAsli">Kembalikan semua ke asli</button></div>
+      <p id="tInfo" role="status" style="margin-top:8px"></p>
     </div>
     <div class="card pv"><h2>Pratinjau</h2>
       <div id="pvBingkai"><iframe id="pvWeb" title="Pratinjau halaman pelanggan" tabindex="-1"></iframe></div>
-      <p class="mute" style="margin:14px 0 6px">Struk <select id="pvLebar" style="width:auto"><option value="32">Kertas 58 mm</option><option value="48">Kertas 80 mm</option></select></p><pre id="pvStruk"></pre>
       <p class="mute" style="margin-top:8px">Halaman pelanggan asli. Perubahan baru dipakai setelah disimpan.</p>
+      <details><summary>Pratinjau struk</summary>
+        <p class="mute" style="margin:8px 0">Ukuran kertas <select id="pvLebar" style="width:auto"><option value="32">Kertas 58 mm</option><option value="48">Kertas 80 mm</option></select></p><pre id="pvStruk"></pre>
+      </details>
     </div></div>
     <div class="card" data-s="staf"><h2>Tambah Staf</h2>
       <div class="row2" id="peranBtn"></div>
@@ -207,7 +231,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       </div><p id="sErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="staf"><h2>Daftar Staf</h2><div id="staf">Memuat…</div></div>
-    <div class="card" data-s="menu"><h2>Tambah Menu</h2>
+    <div class="dua" data-s="menu"><div class="card"><h2>Tambah Menu</h2>
       <label>Gambar menu<input id="mImg" type="file" accept="image/*"></label>
       <img id="mPratinjau" alt="Pratinjau gambar menu" hidden style="width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:12px">
       <label>Nama menu<input id="mNama" maxlength="60"></label>
@@ -222,7 +246,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute" style="margin:-4px 0 10px">Kosongkan = tidak terbatas. Stok otomatis penuh lagi tiap hari (WIB). Kalau sisa 0, menu tertulis Habis di HP pelanggan.</p>
       <button class="pill ok" id="mSimpan">Simpan menu</button> <button class="pill" id="mBatal" hidden>Batal</button><p id="mErr" role="alert" style="margin-top:8px"></p>
     </div>
-    <div class="card" data-s="menu"><h2>Daftar Menu</h2><div id="menus"></div></div>
+    <div class="card"><h2>Daftar Menu</h2><div id="menus"></div></div></div>
     <div class="card" data-s="biaya"><h2>Waktu Pembayaran</h2>
       <label>Pelanggan membayar<select id="pBayar"><option value="belakangan">Bayar belakangan: pesanan langsung diproses, dibayar setelahnya</option><option value="dulu">Bayar dulu: pesanan diproses setelah kasir menerima pembayaran</option></select></label>
       <button class="pill ok" id="pSimpan">Simpan</button><p id="pErr" role="alert" style="margin-top:8px"></p>
