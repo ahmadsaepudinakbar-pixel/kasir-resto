@@ -300,9 +300,9 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="coSimpan">Simpan</button><p id="coErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
-      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option></select></label>
+      <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option><option value="staf">Masuk Staf</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
-      <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
+      <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute" id="qCatatan" hidden>Staf yang memindai QR ini membuka halaman Masuk Staf. Mereka pilih peran, lalu kode resto sudah terisi; tinggal isi nama dan sandi. Tempel di area staf saja.</p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
     </div>
   </section>
 </main>
@@ -535,8 +535,8 @@ $('biayas').onclick=async e=>{
 function buatQr(){
   const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
   const r='?resto='+(SAYA?.resto?.kode||'utama');
-  const link=BASE+(j==='meja'?r+'&meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?r+'&mode=dt':'?layar=pelayan');
-  $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;
+  const link=BASE+(j==='meja'?r+'&meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?r+'&mode=dt':j==='staf'?r+'&layar=staf':'?layar=pelayan');
+  $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;$('qCatatan').hidden=j!=='staf';
 }
 $('qJenis').onchange=$('qNo').oninput=buatQr;
 
