@@ -302,7 +302,9 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="card" data-s="qr"><h2>Kode QR</h2>
       <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option><option value="staf">Masuk Staf</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
+      <label id="qWrap2">Sampai nomor (opsional, untuk cetak banyak meja sekaligus)<input id="qSampai" type="number" min="1" max="100" placeholder="Kosongkan untuk satu meja"></label>
       <div class="qr" id="qr"></div><p class="mute" id="qLink" style="margin-top:8px;word-break:break-all"></p><p class="mute" id="qCatatan" hidden>Staf yang memindai QR ini membuka halaman Masuk Staf. Mereka pilih peran, lalu kode resto sudah terisi; tinggal isi nama dan sandi. Tempel di area staf saja.</p><p class="mute">Tekan lama gambar QR untuk menyimpan.</p>
+      <button class="pill ok" id="qCetak" style="margin-top:10px">Cetak</button>
     </div>
   </section>
 </main>
@@ -532,13 +534,35 @@ $('biayas').onclick=async e=>{
   }
 };
 
-function buatQr(){
-  const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
+function linkQr(j,no){
   const r='?resto='+(SAYA?.resto?.kode||'utama');
-  const link=BASE+(j==='meja'?r+'&meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?r+'&mode=dt':j==='staf'?r+'&layar=staf':'?layar=pelayan');
+  return BASE+(j==='meja'?r+'&meja='+String(no).padStart(2,'0'):j==='dt'?r+'&mode=dt':j==='staf'?r+'&layar=staf':'?layar=pelayan');
+}
+function buatQr(){
+  const j=$('qJenis').value;$('qWrap').hidden=$('qWrap2').hidden=j!=='meja';
+  const link=linkQr(j,Math.max(1,+$('qNo').value||1));
   $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;$('qCatatan').hidden=j!=='staf';
 }
 $('qJenis').onchange=$('qNo').oninput=buatQr;
+function cetakQr(){
+  const j=$('qJenis').value,a=Math.max(1,Math.min(100,+$('qNo').value||1));
+  let b=a;if(j==='meja'){const x=+$('qSampai').value;if(x>a)b=Math.min(100,x)}
+  const nama=SAYA?.resto?.nama||'',judul={pelayan:'Layar Pelayan / Display',dt:'Drive Thru',staf:'Masuk Staf'},
+    info={meja:'Scan untuk memesan',pelayan:'Khusus staf',dt:'Scan untuk memesan dari kendaraan',staf:'Khusus staf. Butuh sandi.'};
+  const kartu=[];
+  for(let n=a;n<=b;n++){
+    const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';document.body.append(t);
+    new QRCode(t,{text:linkQr(j,n),width:300,height:300});
+    const c=t.querySelector('canvas'),im=t.querySelector('img'),src=c?c.toDataURL('image/png'):im.src;t.remove();
+    kartu.push('<div class="k"><div class="n">'+esc(nama)+'</div><img src="'+src+'" alt=""><div class="l">'+(j==='meja'?'Meja '+String(n).padStart(2,'0'):judul[j])+'</div><div class="p">'+info[j]+'</div></div>');
+  }
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.append(f);
+  const d=f.contentWindow.document;d.open();
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title>Cetak QR</title><style>@page{margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#111}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:8mm}.k{border:2px dashed #888;border-radius:6mm;padding:7mm;text-align:center;break-inside:avoid;page-break-inside:avoid}.n{font-size:15pt;font-weight:700;margin-bottom:4mm}.k img{width:100%;max-width:62mm;height:auto}.l{font-size:22pt;font-weight:800;margin-top:3mm}.p{font-size:10pt;color:#444;margin-top:2mm}</style></head><body><div class="g">'+kartu.join('')+'</div></body></html>');
+  d.close();
+  setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),1500)},400);
+}
+$('qCetak').onclick=cetakQr;
 
 const PERAN={kasir:'Kasir',makanan:'Dapur Makanan',minuman:'Dapur Minuman',pelayan:'Display / Pelayan'};
 let peran='';
