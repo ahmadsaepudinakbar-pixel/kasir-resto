@@ -254,7 +254,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="abSet">Jadikan lokasi saya sekarang sebagai lokasi resto</button><p id="abErr" role="alert" style="margin-top:8px"></p>
       <p class="mute">Buka halaman ini dari perangkat yang sedang berada di resto, lalu tekan tombol di atas.</p>
     </div>
-    <div class="card" data-s="absensi"><h2>Rekap Absensi</h2>
+    <div class="card" data-s="rekapabsen"><h2>Rekap Absensi</h2>
       <label>Bulan<input id="abBln" type="month"></label>
       <div id="abTot"></div>
       <div class="scroll"><table><thead><tr><th>Tgl</th><th>Nama</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th>Jarak</th><th>Foto</th></tr></thead><tbody id="abRows"></tbody></table></div>
@@ -542,7 +542,7 @@ $('sSimpan').onclick=async()=>{
   if(r.error)return info('Gagal: '+r.error);
   $('sNama').value=$('sSandi').value='';info('Staf tersimpan.');daftarStaf();
 };
-$('nav').innerHTML=['Dashboard','Laporan','Pengaturan'].map((m,i)=>`<a class="${i?'':'on'}" data-m="${m}">${ic(m.toLowerCase())}${m}</a>`).join('');
+$('nav').innerHTML=[['Dashboard','dashboard'],['Laporan','laporan'],['Absensi','jam'],['Tambah Menu','daftar'],['Pengaturan','pengaturan']].map(([m,i],k)=>`<a class="${k?'':'on'}" data-m="${m}">${ic(i)}${m}</a>`).join('');
 const wkt=d=>new Date(d).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
 const lamaA=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);return Math.floor(m/60)+' j '+m%60+' m'};
 async function muatAbsensi(){
@@ -553,12 +553,14 @@ async function muatAbsensi(){
   const il=await db.rpc('info_lokasi_absen'),L=Array.isArray(il.data)?il.data[0]:il.data;
   $('abLok').textContent=il.error?'Belum siap: jalankan absensi.sql di Supabase (SQL Editor).':L?`Lokasi resto tersimpan (${(+L.lat).toFixed(5)}, ${(+L.lng).toFixed(5)}), radius ${L.radius} m.`:'Lokasi resto belum diatur. Staf belum bisa absen sebelum ini diatur.';
   if(L)$('abRad').value=L.radius;
-  if(!$('abBln').value)$('abBln').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
-  $('abBln').onchange=rekapAbsen;
   $('abSet').onclick=()=>{$('abErr').textContent='Mengambil lokasi…';navigator.geolocation.getCurrentPosition(async p=>{
     const r=await db.rpc('atur_lokasi_absen',{p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_radius:+$('abRad').value||100});
     $('abErr').textContent=r.error?r.error.message:'Tersimpan (akurasi GPS ±'+Math.round(p.coords.accuracy)+' m)';if(!r.error)muatAbsensi()},
     e=>$('abErr').textContent='Lokasi tidak bisa diambil: '+e.message,{enableHighAccuracy:true,timeout:20000})};
+}
+function muatRekapAbsen(){
+  if(!$('abBln').value)$('abBln').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
+  $('abBln').onchange=rekapAbsen;
   rekapAbsen();
 }
 async function rekapAbsen(){
@@ -577,15 +579,16 @@ async function koreksiPulang(id,tgl){
   const r=await db.rpc('koreksi_pulang',{p_id:id,p_pulang:`${tgl}T${j.padStart(5,'0')}:00+07:00`});
   if(r.error)return alert(r.error.message);rekapAbsen();
 }
-const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer',absensi:'Absensi',cabang:'Cabang',akun:'Akun & Paket'};
-$('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
+const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer',absensi:'Absensi',rekapabsen:'Rekap Absensi',cabang:'Cabang',akun:'Akun & Paket'};
+const ATAS={menu:'Tambah Menu',absensi:'Absensi'};
+$('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).filter(([k])=>!(k in ATAS)&&k!=='rekapabsen').map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
-  const lap=sub==='laporan';$('dash').hidden=!!sub;$('lap').hidden=!lap;$('set').hidden=!sub||lap;$('sub').hidden=!sub||lap;
+  const lap=sub==='laporan';$('dash').hidden=!!sub;$('lap').hidden=!lap;$('set').hidden=!sub||lap;$('sub').hidden=!sub||lap||sub in ATAS;
   $('h1').textContent=lap?'Laporan':sub?SUB[sub]:'Dashboard';
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',lap?a.dataset.m==='Laporan':sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
-  document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi')muatAbsensi();else if(sub==='akun')muatPaket();else if(sub==='cabang')muatCabang();else if(!sub)dashboard();
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',lap?a.dataset.m==='Laporan':sub?(sub in ATAS?a.dataset.m===ATAS[sub]:a.dataset.m==='Pengaturan'||a.dataset.sub===sub):a.dataset.m==='Dashboard'));
+  document.querySelectorAll('[data-s]').forEach(c=>c.hidden=!(c.dataset.s===sub||(sub==='absensi'&&c.dataset.s==='rekapabsen')));
+  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi'){muatAbsensi();muatRekapAbsen()}else if(sub==='rekapabsen')muatRekapAbsen();else if(sub==='akun')muatPaket();else if(sub==='cabang')muatCabang();else if(!sub)dashboard();
 }
 const BAYAR='https://bayar.kalensari.web.id';
 let pantau;
@@ -642,6 +645,8 @@ $('nav').onclick=e=>{
   const a=e.target.closest('a');if(!a)return;
   if(a.dataset.m==='Pengaturan')return buka('tampilan');
   if(a.dataset.m==='Laporan'){$('side').classList.remove('open');return buka('laporan')}
+  if(a.dataset.m==='Absensi'){$('side').classList.remove('open');return buka('absensi')}
+  if(a.dataset.m==='Tambah Menu'){$('side').classList.remove('open');return buka('menu')}
   buka(a.dataset.sub);$('side').classList.remove('open');
 };
 let logoKini='',logoPilih='',latarKini='',latarPilih='';
