@@ -171,11 +171,11 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute">Kode dipakai di alamat menu pelanggan dan login staf. Huruf kecil, angka, atau tanda -.</p>
       <button class="pill ok" id="cbTambah">Tambah cabang</button>
       <p id="cbPesan" role="alert" style="margin-top:8px"></p>
-      <p class="mute" style="margin-bottom:0">Cabang baru mendapat masa coba 7 hari (tidak melewati jatuh tempo resto pusat). Untuk menyamakan jatuh tempo atau mengatur paket cabang, hubungi pengelola NINARESTO.</p>
+      <p class="mute" style="margin-bottom:0">Cabang baru mendapat masa coba 10 hari (tidak melewati jatuh tempo resto pusat). Untuk menyamakan jatuh tempo atau mengatur paket cabang, hubungi pengelola NINARESTO.</p>
     </div>
     <div class="card" data-s="akun"><h2>Paket Langganan</h2>
       <p id="pkStatus">Memuat…</p>
-      <label>Paket<select id="pkPaket"><option value="warung|75000">Warung - Rp75.000/bulan (admin dan kasir)</option><option value="resto|150000">Resto - Rp150.000/bulan (5 akun)</option><option value="besar|250000">Resto Besar - Rp250.000/bulan (10 akun)</option></select></label>
+      <label>Paket<select id="pkPaket"><option value="warung|75000">Warung - Rp75.000/bulan (admin dan kasir, 4 meja)</option><option value="resto|150000">Resto - Rp150.000/bulan (5 akun, 20 meja, tanpa absensi)</option><option value="besar|250000">Resto Besar - Rp250.000/bulan (10 akun, 100 meja, semua fitur)</option></select></label>
       <label>Lama<select id="pkBulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label>
       <p>Total: <b id="pkTotal"></b></p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0">
@@ -300,6 +300,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="coSimpan">Simpan</button><p id="coErr" role="alert" style="margin-top:8px"></p>
     </div>
     <div class="card" data-s="qr"><h2>Kode QR</h2>
+      <p class="mute" id="qBatas" style="margin:0 0 8px"></p>
       <label>Jenis<select id="qJenis"><option value="meja">Meja</option><option value="pelayan">Pelayan / Display</option><option value="dt">Drive Thru</option><option value="staf">Masuk Staf</option></select></label>
       <label id="qWrap">Nomor meja<input id="qNo" type="number" min="1" max="100" value="1"></label>
       <label id="qWrap2">Sampai nomor (opsional, untuk cetak banyak meja sekaligus)<input id="qSampai" type="number" min="1" max="100" placeholder="Kosongkan untuk satu meja"></label>
@@ -534,19 +535,32 @@ $('biayas').onclick=async e=>{
   }
 };
 
+// Batas per paket. Masa coba gratis / paket tak dikenal = semua fitur (seperti Resto Besar).
+const BATAS={warung:{nama:'Warung',meja:4,absensi:false},resto:{nama:'Resto',meja:20,absensi:false},besar:{nama:'Resto Besar',meja:100,absensi:true}};
+const batas=()=>BATAS[SAYA?.resto?.paket]||BATAS.besar;
+function terapkanPaket(){
+  const b=batas();
+  document.querySelectorAll('nav a[data-m="Absensi"],nav a[data-sub="absensi"]').forEach(a=>a.hidden=!b.absensi);
+  $('qNo').max=$('qSampai').max=b.meja;
+  buatQr();
+}
 function linkQr(j,no){
   const r='?resto='+(SAYA?.resto?.kode||'utama');
   return BASE+(j==='meja'?r+'&meja='+String(no).padStart(2,'0'):j==='dt'?r+'&mode=dt':j==='staf'?r+'&layar=staf':'?layar=pelayan');
 }
 function buatQr(){
   const j=$('qJenis').value;$('qWrap').hidden=$('qWrap2').hidden=j!=='meja';
-  const link=linkQr(j,Math.max(1,+$('qNo').value||1));
+  const b=batas(),mau=+$('qNo').value||1;
+  if(mau>b.meja)$('qNo').value=b.meja;
+  const x=+$('qSampai').value;if(x>b.meja)$('qSampai').value=b.meja;
+  $('qBatas').textContent='Paket '+b.nama+': maksimal '+b.meja+' meja.'+(mau>b.meja||x>b.meja?' Nomor disesuaikan. Untuk lebih banyak meja, naikkan paket di Akun & Paket.':'');
+  const link=linkQr(j,Math.min(b.meja,Math.max(1,mau)));
   $('qr').innerHTML='';new QRCode($('qr'),{text:link,width:200,height:200});$('qLink').textContent=link;$('qCatatan').hidden=j!=='staf';
 }
-$('qJenis').onchange=$('qNo').oninput=buatQr;
+$('qJenis').onchange=$('qNo').oninput=$('qSampai').oninput=buatQr;
 function cetakQr(){
-  const j=$('qJenis').value,a=Math.max(1,Math.min(100,+$('qNo').value||1));
-  let b=a;if(j==='meja'){const x=+$('qSampai').value;if(x>a)b=Math.min(100,x)}
+  const j=$('qJenis').value,a=Math.max(1,Math.min(batas().meja,+$('qNo').value||1));
+  let b=a;if(j==='meja'){const x=+$('qSampai').value;if(x>a)b=Math.min(batas().meja,x)}
   const nama=SAYA?.resto?.nama||'',judul={pelayan:'Layar Pelayan / Display',dt:'Drive Thru',staf:'Masuk Staf'},
     info={meja:'Scan untuk memesan',pelayan:'Khusus staf',dt:'Scan untuk memesan dari kendaraan',staf:'Khusus staf. Butuh sandi.'};
   const kartu=[];
@@ -640,6 +654,7 @@ const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pemb
 const ATAS={menu:'Tambah Menu',rekapabsen:'Absensi'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).filter(([k])=>!(k in ATAS)).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
+  if((sub==='absensi'||sub==='rekapabsen')&&!batas().absensi){alert('Absensi hanya tersedia di paket Resto Besar. Naikkan paket di Akun & Paket.');sub='akun'}
   kosong();kosongBiaya();
   const lap=sub==='laporan';$('dash').hidden=!!sub;$('lap').hidden=!lap;$('set').hidden=!sub||lap;$('sub').hidden=!sub||lap||sub in ATAS;
   $('h1').textContent=lap?'Laporan':sub?SUB[sub]:'Dashboard';
@@ -832,7 +847,7 @@ $('cbTambah').onclick=async()=>{
   const info=t=>$('cbPesan').textContent=t,nama=$('cbNama').value.trim(),kode=$('cbKode').value.trim().toLowerCase();
   if(nama.length<3)return info('Nama cabang minimal 3 huruf.');
   if(!/^[a-z0-9-]{3,30}$/.test(kode))return info('Kode: 3-30 huruf kecil, angka, atau tanda -.');
-  if(!confirm(`Tambah cabang "${nama}" (kode ${kode})? Cabang baru mendapat masa coba 7 hari.`))return;
+  if(!confirm(`Tambah cabang "${nama}" (kode ${kode})? Cabang baru mendapat masa coba 10 hari.`))return;
   $('cbTambah').disabled=true;info('');
   const r=await db.rpc('tambah_cabang',{p_nama:nama,p_kode:kode});
   $('cbTambah').disabled=false;
@@ -846,7 +861,7 @@ async function mulai(){
   const {data:{session}}=await db.auth.getSession();
   SAYA=null;
   if(session){
-    const r=await db.from('staf').select('peran,resto_id,resto:resto_id(kode,nama,aktif_sampai)').eq('user_id',session.user.id).maybeSingle();
+    const r=await db.from('staf').select('peran,resto_id,resto:resto_id(kode,nama,aktif_sampai,paket)').eq('user_id',session.user.id).maybeSingle();
     if(r.error)$('er').textContent='Gagal memuat akun: '+r.error.message;
     else if(!r.data){$('dSandi').hidden=((session.user.app_metadata.providers)||[]).includes('email');$('login').hidden=true;$('app').hidden=true;$('daftar').hidden=false;return}
     else if(r.data.peran!=='admin')$('er').textContent='Akun ini bukan admin.';
@@ -858,7 +873,7 @@ async function mulai(){
   const habis=SAYA.resto.aktif_sampai;
   if(habis&&new Date(habis)<new Date())alert('Masa aktif resto sudah habis. Pelanggan tidak bisa memesan.');
   $('cbAktif').textContent=SAYA.resto.nama+' ('+SAYA.resto.kode+')';
-  isiPemilihCabang();
+  isiPemilihCabang();terapkanPaket();
   document.querySelector('a.prev').href='index.html?resto='+encodeURIComponent(SAYA.resto.kode)+'&meja=01';
   ikon();buatQr();dashboard();
   if(PULIH&&!jalan){buka('akun');$('gEr').textContent='Silakan buat kata sandi baru.'}
