@@ -2,11 +2,12 @@
 <title>Daftar NINARESTO</title><style>
 *{box-sizing:border-box;margin:0;padding:0}body{font:16px/1.45 system-ui,sans-serif;background:#0B1220;color:#0B1220;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
 main{background:#fff;border-radius:18px;padding:26px 20px;width:100%;max-width:400px}h1{font-size:1.5rem}h1 span{color:#FF6A00}p{margin-top:8px;color:#444}
-label{display:block;font-weight:700;margin-top:14px}input{width:100%;font:inherit;padding:11px;border:1px solid #bbb;border-radius:10px;margin-top:5px}small{color:#555}
+label{display:block;font-weight:700;margin-top:14px}input,select{background:#fff;color:#0B1220;font:inherit;padding:11px;border:1px solid #bbb;border-radius:10px;margin-top:5px}small{color:#555}
 button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:#FF6A00;color:#0B1220;margin-top:18px;cursor:pointer}button:disabled{opacity:.6}
-.polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}[hidden]{display:none}
+.polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}.wa{display:block;text-align:center;font-weight:700;padding:13px;border-radius:12px;background:#1f7a3f;color:#fff;text-decoration:none;margin-top:10px}[hidden]{display:none!important}
 </style></head><body><main>
 <h1>Daftar <span>NINARESTO</span></h1>
+<label>Paket pilihan<select id="paket"><option value="">Coba gratis dulu</option><option value="warung">Warung - Rp75.000/bulan</option><option value="resto">Resto - Rp150.000/bulan</option><option value="besar">Resto Besar - Rp250.000/bulan</option></select></label>
 <section id="masuk" hidden><p>Coba gratis 10 hari. Masuk dengan Google, lalu buat kata sandi untuk masuk aplikasi.</p><button id="google">Daftar dengan Google</button></section>
 <form id="isi" hidden><p id="email"></p>
 <label>Nama resto<input id="nama" required minlength="3" maxlength="60"></label>
@@ -15,7 +16,7 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 <div id="dSandi"><label>Kata sandi (untuk masuk aplikasi)<input id="dS1" type="password" autocomplete="new-password" minlength="6"></label>
   <label>Ulangi kata sandi<input id="dS2" type="password" autocomplete="new-password" minlength="6"></label></div>
   <button id="buat">Buat resto</button></form>
-<section id="sudah" hidden><p id="info"></p><p><a href="admin-resto.html">Buka panel admin</a></p></section>
+<section id="sudah" hidden><p id="info"></p><a id="bayar" class="wa" target="_blank" rel="noopener" hidden>Aktifkan paket lewat WhatsApp</a><p><a href="admin-resto.html">Buka panel admin</a></p></section>
 <button id="keluar" class="polos" hidden>Keluar</button>
 <p id="pesan" role="alert"></p>
 </main>
@@ -23,6 +24,21 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 <script>
 const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
 const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
+// Pilihan paket disimpan supaya tidak hilang saat pindah ke login Google
+const PAKET={warung:'Warung (Rp75.000/bulan)',resto:'Resto (Rp150.000/bulan)',besar:'Resto Besar (Rp250.000/bulan)'};
+let resto=null;
+const dariUrl=new URLSearchParams(location.search).get('paket');
+let simpanan='';try{simpanan=sessionStorage.getItem('paket')||''}catch(e){}
+const awal=dariUrl||simpanan;
+$('paket').value=PAKET[awal]?awal:'';
+function pilihPaket(){
+  const p=$('paket').value;
+  try{sessionStorage.setItem('paket',p)}catch(e){}
+  $('bayar').hidden=!(resto&&p);
+  if(resto&&p)$('bayar').href='https://wa.me/6282114541041?text='+encodeURIComponent('Halo, saya ingin mengaktifkan NINARESTO paket '+PAKET[p]+' untuk resto '+resto.nama+' (kode: '+resto.kode+').');
+}
+$('paket').onchange=pilihPaket;
+pilihPaket();
 async function tampil(){
   ['masuk','isi','sudah','keluar'].forEach(i=>$(i).hidden=true);
   const {data:{session}}=await db.auth.getSession();
@@ -35,6 +51,7 @@ async function tampil(){
   if(t.error)return pesan('Gagal memuat resto: '+t.error.message);
   const d=t.data.aktif_sampai;
   $('info').textContent=t.data.nama+' (kode: '+t.data.kode+') sudah terdaftar.'+(d?' Masa aktif sampai '+new Date(d).toLocaleDateString('id-ID',{dateStyle:'long'})+'.':'');
+  resto=t.data;pilihPaket();
   $('sudah').hidden=false;
 }
 $('google').onclick=async()=>{const r=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(r.error)pesan(r.error.message)};
