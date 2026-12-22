@@ -12,6 +12,22 @@ body{background:var(--bg);color:var(--text);font:14px/1.35 Figtree,system-ui,san
 aside{background:var(--side);padding:18px 10px;min-height:100vh}
 .logo{display:flex;gap:10px;align-items:center;margin:0 6px 24px;font-size:18px;font-weight:700}
 .logo small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+#cbPilih{margin:-8px 0 16px}
+#cbTombol{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+#cbTombol span{flex:1;min-width:0}
+#cbTombol small{display:block;font-size:11px;color:var(--mute)}
+#cbTombol b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cbTombol i{font-style:normal;color:var(--mute)}
+#cbMenu{margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px}
+#cbMenu h4{margin:8px 8px 4px;font-size:11px;font-weight:400;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+#cbMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+#cbMenu button:hover:not(:disabled):not(.on){background:#223044}
+#cbMenu button.on{background:linear-gradient(90deg,#0b8f8d,#0d6468);font-weight:700;cursor:default}
+#cbMenu button:disabled{opacity:.5;cursor:not-allowed}
+#cbMenu .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cbMenu .cab{padding-left:22px}
+#cbMenu em{font-style:normal;font-size:12px;color:var(--mute)}#cbMenu em.merah{color:var(--red)}
+#cbMenu .tambah{color:var(--teal);margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
 nav a{display:flex;align-items:center;gap:16px;padding:13px 16px;border-radius:10px;color:var(--text);text-decoration:none;font-size:16px;cursor:pointer}
 nav a.on{background:linear-gradient(90deg,#0b8f8d,#0d6468);font-weight:700}
 nav b{margin-left:auto;background:var(--red);border-radius:8px;padding:1px 7px;font-size:12px}
@@ -114,12 +130,16 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 <div class="app" id="app" hidden>
 <aside id="side">
   <div class="logo"><span class="i" data-i="logo" style="width:100%;height:100px"></span></div>
+  <div id="cbPilih" hidden>
+    <button id="cbTombol" type="button" aria-haspopup="true" aria-expanded="false"><span><small>Resto aktif</small><b id="cbNamaAktif"></b></span><i aria-hidden="true">▾</i></button>
+    <div id="cbMenu" role="menu" hidden></div>
+  </div>
   <nav id="nav"></nav>
 </aside>
 <main>
   <header>
     <button class="pill" id="burger" aria-label="Buka menu">☰</button>
-    <div><h1 id="h1">Dashboard</h1><p id="tgl"></p></div>
+    <div><h1 id="h1">Dashboard</h1><p id="tgl"></p><p id="cbAktif" class="mute" style="margin:0"></p></div>
     <div class="right"><a class="prev" href="index.html?meja=01" target="_blank" rel="noopener" title="Pratinjau menu pelanggan" aria-label="Buka pratinjau menu pelanggan"><span class="i" data-i="admin" style="width:42px;height:42px"></span></a><button class="pill" id="keluar">Keluar</button></div>
   </header>
   <section id="dash" class="left">
@@ -131,6 +151,18 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
   </section>
   <section id="lap" class="left" hidden></section>
   <section id="set" class="left" hidden>
+    <div class="card" data-s="cabang"><h2>Cabang</h2>
+      <p class="mute">Satu akun admin bisa mengelola beberapa cabang. Tiap cabang punya menu, meja, staf, dan laporan sendiri. Satu waktu hanya satu cabang yang terbuka; jangan membuka dua cabang berbeda di dua tab sekaligus.</p>
+      <div id="cbDaftar">Memuat…</div>
+    </div>
+    <div class="card" data-s="cabang"><h2>Tambah Cabang</h2>
+      <label>Nama cabang<input id="cbNama" maxlength="60" placeholder="Resto Kalensari Cabang 2"></label>
+      <label>Kode resto cabang<input id="cbKode" maxlength="30" autocapitalize="none" placeholder="kalensari-2"></label>
+      <p class="mute">Kode dipakai di alamat menu pelanggan dan login staf. Huruf kecil, angka, atau tanda -.</p>
+      <button class="pill ok" id="cbTambah">Tambah cabang</button>
+      <p id="cbPesan" role="alert" style="margin-top:8px"></p>
+      <p class="mute" style="margin-bottom:0">Cabang baru mendapat masa coba 7 hari (tidak melewati jatuh tempo resto pusat). Untuk menyamakan jatuh tempo atau mengatur paket cabang, hubungi pengelola NINARESTO.</p>
+    </div>
     <div class="card" data-s="akun"><h2>Paket Langganan</h2>
       <p id="pkStatus">Memuat…</p>
       <label>Paket<select id="pkPaket"><option value="warung|75000">Kedai - Rp75.000/bulan (admin dan kasir)</option><option value="resto|150000">Cafe - Rp150.000/bulan (5 akun)</option><option value="besar|250000">Resto - Rp250.000/bulan (20 akun)</option></select></label>
@@ -222,7 +254,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <button class="pill ok" id="abSet">Jadikan lokasi saya sekarang sebagai lokasi resto</button><p id="abErr" role="alert" style="margin-top:8px"></p>
       <p class="mute">Buka halaman ini dari perangkat yang sedang berada di resto, lalu tekan tombol di atas.</p>
     </div>
-    <div class="card" data-s="absensi"><h2>Rekap Absensi</h2>
+    <div class="card" data-s="rekapabsen"><h2>Rekap Absensi</h2>
       <label>Bulan<input id="abBln" type="month"></label>
       <div id="abTot"></div>
       <div class="scroll"><table><thead><tr><th>Tgl</th><th>Nama</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th>Jarak</th><th>Foto</th></tr></thead><tbody id="abRows"></tbody></table></div>
@@ -521,12 +553,14 @@ async function muatAbsensi(){
   const il=await db.rpc('info_lokasi_absen'),L=Array.isArray(il.data)?il.data[0]:il.data;
   $('abLok').textContent=il.error?'Belum siap: jalankan absensi.sql di Supabase (SQL Editor).':L?`Lokasi resto tersimpan (${(+L.lat).toFixed(5)}, ${(+L.lng).toFixed(5)}), radius ${L.radius} m.`:'Lokasi resto belum diatur. Staf belum bisa absen sebelum ini diatur.';
   if(L)$('abRad').value=L.radius;
-  if(!$('abBln').value)$('abBln').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
-  $('abBln').onchange=rekapAbsen;
   $('abSet').onclick=()=>{$('abErr').textContent='Mengambil lokasi…';navigator.geolocation.getCurrentPosition(async p=>{
     const r=await db.rpc('atur_lokasi_absen',{p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_radius:+$('abRad').value||100});
     $('abErr').textContent=r.error?r.error.message:'Tersimpan (akurasi GPS ±'+Math.round(p.coords.accuracy)+' m)';if(!r.error)muatAbsensi()},
     e=>$('abErr').textContent='Lokasi tidak bisa diambil: '+e.message,{enableHighAccuracy:true,timeout:20000})};
+}
+function muatRekapAbsen(){
+  if(!$('abBln').value)$('abBln').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
+  $('abBln').onchange=rekapAbsen;
   rekapAbsen();
 }
 async function rekapAbsen(){
@@ -545,7 +579,7 @@ async function koreksiPulang(id,tgl){
   const r=await db.rpc('koreksi_pulang',{p_id:id,p_pulang:`${tgl}T${j.padStart(5,'0')}:00+07:00`});
   if(r.error)return alert(r.error.message);rekapAbsen();
 }
-const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer',absensi:'Absensi',akun:'Akun & Paket'};
+const SUB={tampilan:'Tampilan',staf:'Tambah Staf',menu:'Tambah Menu',biaya:'Pembayaran',qr:'Tambah QR',printer:'Printer',absensi:'Absensi',rekapabsen:'Rekap Absensi',cabang:'Cabang',akun:'Akun & Paket'};
 $('nav').insertAdjacentHTML('beforeend','<div id="sub" hidden>'+Object.entries(SUB).map(([k,n])=>`<a data-sub="${k}">${n}</a>`).join('')+'</div>');
 function buka(sub){
   kosong();kosongBiaya();
@@ -553,7 +587,7 @@ function buka(sub){
   $('h1').textContent=lap?'Laporan':sub?SUB[sub]:'Dashboard';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',lap?a.dataset.m==='Laporan':sub?a.dataset.m==='Pengaturan'||a.dataset.sub===sub:a.dataset.m==='Dashboard'));
   document.querySelectorAll('[data-s]').forEach(c=>c.hidden=c.dataset.s!==sub);
-  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi')muatAbsensi();else if(sub==='akun')muatPaket();else if(!sub)dashboard();
+  if(lap)bukaLaporan();else if(sub==='tampilan')muatTampilan();else if(sub==='staf')daftarStaf();else if(sub==='menu')daftarMenu();else if(sub==='biaya'){daftarBiaya();muatPg()}else if(sub==='printer')muatCetak();else if(sub==='absensi')muatAbsensi();else if(sub==='rekapabsen')muatRekapAbsen();else if(sub==='akun')muatPaket();else if(sub==='cabang')muatCabang();else if(!sub)dashboard();
 }
 const BAYAR='https://bayar.kalensari.web.id';
 let pantau;
@@ -697,6 +731,56 @@ $('tHapusLatar').onclick=()=>simpanTampilan(undefined,'');
 $('burger').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 document.querySelector('main').onclick=()=>$('side').classList.remove('open');
 
+// ===== Cabang: satu admin, banyak resto =====
+async function muatCabang(){
+  $('cbDaftar').textContent='Memuat…';
+  const r=await db.rpc('daftar_cabang');
+  if(r.error)return $('cbDaftar').textContent='Gagal memuat cabang: '+r.error.message;
+  const tgl=d=>d?new Date(d).toLocaleDateString('id-ID',{dateStyle:'long'}):'tanpa batas';
+  $('cbDaftar').innerHTML=r.data.map(c=>`<div class="card" style="margin:0 0 10px"><b>${esc(c.nama)}</b> <span class="mute">(${esc(c.kode)})${c.pusat?' - pusat':''}</span><br><small class="mute">${c.diblokir?'Diblokir':'Aktif sampai '+tgl(c.aktif_sampai)}</small><div class="row" style="justify-content:flex-start">${c.dipakai?'<span class="pill ok">Sedang dibuka</span>':`<button class="pill" data-pindah="${esc(c.id)}"${c.diblokir?' disabled':''}>Buka cabang ini</button>`}</div></div>`).join('')||'<p class="mute">Belum ada cabang.</p>';
+}
+async function pindahKe(id,tombol,info){
+  tombol.disabled=true;info('');
+  const r=await db.rpc('pindah_cabang',{p_resto:id});
+  if(r.error){tombol.disabled=false;return info(r.error.message)}
+  location.reload();
+}
+$('cbDaftar').onclick=e=>{const id=e.target.dataset.pindah;if(id)pindahKe(id,e.target,t=>$('cbPesan').textContent=t)};
+// Pemilih cabang di sidebar: resto utama, cabang di bawahnya, dan jalan pintas tambah cabang
+async function isiPemilihCabang(){
+  const r=await db.rpc('daftar_cabang');
+  if(r.error||!Array.isArray(r.data)||!r.data.length)return;   // fitur cabang belum terpasang: pemilih tetap tersembunyi
+  const habis=c=>c.aktif_sampai&&new Date(c.aktif_sampai)<Date.now();
+  const butir=(c,kelas)=>`<button type="button" role="menuitem" class="${kelas}${c.dipakai?' on':''}" data-pindah="${esc(c.id)}"${c.diblokir?' disabled':''}><span class="nm">${esc(c.nama)}</span>${c.dipakai?'<em>✓</em>':c.diblokir?'<em>Diblokir</em>':habis(c)?'<em class="merah">Habis</em>':''}</button>`;
+  const utama=r.data.filter(c=>c.pusat),cab=r.data.filter(c=>!c.pusat);
+  $('cbMenu').innerHTML=(utama.length?'<h4>Resto utama</h4>'+utama.map(c=>butir(c,'')).join(''):'')
+    +(cab.length?'<h4>Cabang</h4>'+cab.map(c=>butir(c,'cab')).join(''):'')
+    +'<button type="button" role="menuitem" class="tambah" data-tambah="1">+ Tambah cabang</button>';
+  $('cbNamaAktif').textContent=(r.data.find(c=>c.dipakai)||{nama:SAYA.resto.nama}).nama;
+  $('cbPilih').hidden=false;
+}
+$('cbTombol').onclick=()=>{const m=$('cbMenu');m.hidden=!m.hidden;$('cbTombol').setAttribute('aria-expanded',String(!m.hidden))};
+$('cbMenu').onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.tambah){$('cbMenu').hidden=true;$('cbTombol').setAttribute('aria-expanded','false');$('side').classList.remove('open');return buka('cabang')}
+  if(b.dataset.pindah&&!b.classList.contains('on'))pindahKe(b.dataset.pindah,b,t=>alert(t));
+};
+let cbKodeUbah=false;
+$('cbKode').oninput=()=>cbKodeUbah=true;
+$('cbNama').oninput=e=>{if(!cbKodeUbah)$('cbKode').value=e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)};
+$('cbTambah').onclick=async()=>{
+  const info=t=>$('cbPesan').textContent=t,nama=$('cbNama').value.trim(),kode=$('cbKode').value.trim().toLowerCase();
+  if(nama.length<3)return info('Nama cabang minimal 3 huruf.');
+  if(!/^[a-z0-9-]{3,30}$/.test(kode))return info('Kode: 3-30 huruf kecil, angka, atau tanda -.');
+  if(!confirm(`Tambah cabang "${nama}" (kode ${kode})? Cabang baru mendapat masa coba 7 hari.`))return;
+  $('cbTambah').disabled=true;info('');
+  const r=await db.rpc('tambah_cabang',{p_nama:nama,p_kode:kode});
+  $('cbTambah').disabled=false;
+  if(r.error)return info(r.error.message);
+  $('cbNama').value=$('cbKode').value='';cbKodeUbah=false;
+  info('Cabang ditambahkan. Tekan "Buka cabang ini" untuk pindah ke sana.');muatCabang();
+};
+
 let jalan;
 async function mulai(){
   const {data:{session}}=await db.auth.getSession();
@@ -713,6 +797,8 @@ async function mulai(){
   if(!ok)return;
   const habis=SAYA.resto.aktif_sampai;
   if(habis&&new Date(habis)<new Date())alert('Masa aktif resto sudah habis. Pelanggan tidak bisa memesan.');
+  $('cbAktif').textContent=SAYA.resto.nama+' ('+SAYA.resto.kode+')';
+  isiPemilihCabang();
   document.querySelector('a.prev').href='index.html?resto='+encodeURIComponent(SAYA.resto.kode)+'&meja=01';
   ikon();buatQr();dashboard();
   if(PULIH&&!jalan){buka('akun');$('gEr').textContent='Silakan buat kata sandi baru.'}
