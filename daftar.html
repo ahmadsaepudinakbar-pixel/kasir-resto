@@ -2,9 +2,9 @@
 <title>Daftar NINARESTO</title><style>
 *{box-sizing:border-box;margin:0;padding:0}body{font:16px/1.45 system-ui,sans-serif;background:#0B1220;color:#0B1220;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
 main{background:#fff;border-radius:18px;padding:26px 20px;width:100%;max-width:400px}h1{font-size:1.5rem}h1 span{color:#FF6A00}p{margin-top:8px;color:#444}
-label{display:block;font-weight:700;margin-top:14px}input,select{background:#fff;color:#0B1220;font:inherit;padding:11px;border:1px solid #bbb;border-radius:10px;margin-top:5px}small{color:#555}
+label{display:block;font-weight:700;margin-top:14px}input,select{display:block;width:100%;background:#fff;color:#0B1220;font:inherit;padding:11px;border:1px solid #bbb;border-radius:10px;margin-top:5px}small{color:#555}
 button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:#FF6A00;color:#0B1220;margin-top:18px;cursor:pointer}button:disabled{opacity:.6}
-.polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}.wa{display:block;text-align:center;font-weight:700;padding:13px;border-radius:12px;background:#1f7a3f;color:#fff;text-decoration:none;margin-top:10px}[hidden]{display:none!important}
+.qr{background:#0B1220;color:#fff;margin-top:10px}#kotakQr{background:#fff;width:max-content;max-width:100%;margin:12px auto 0}#kotakQr a{font-weight:700}.polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}.wa{display:block;text-align:center;font-weight:700;padding:13px;border-radius:12px;background:#1f7a3f;color:#fff;text-decoration:none;margin-top:10px}[hidden]{display:none!important}
 </style></head><body><main>
 <h1>Daftar <span>NINARESTO</span></h1>
 <label>Paket pilihan<select id="paket"><option value="">Coba gratis dulu</option><option value="warung">Kedai - Rp75.000/bulan</option><option value="resto">Cafe - Rp150.000/bulan</option><option value="besar">Resto - Rp250.000/bulan</option></select></label>
@@ -16,11 +16,15 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 <div id="dSandi"><label>Kata sandi (untuk masuk aplikasi)<input id="dS1" type="password" autocomplete="new-password" minlength="6"></label>
   <label>Ulangi kata sandi<input id="dS2" type="password" autocomplete="new-password" minlength="6"></label></div>
   <button id="buat">Buat resto</button></form>
-<section id="sudah" hidden><p id="info"></p><a id="bayar" class="wa" target="_blank" rel="noopener" hidden>Aktifkan paket lewat WhatsApp</a><p><a href="admin-resto.html">Buka panel admin</a></p></section>
+<section id="sudah" hidden><p id="info"></p><a id="bayar" class="wa" target="_blank" rel="noopener" hidden>Aktifkan paket lewat WhatsApp</a>
+<div id="bagianQr" hidden><label>Lama<select id="bulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label>
+<button type="button" id="tombolQr" class="qr">Bayar dengan QRIS</button>
+<div id="kotakQr" hidden></div><p id="infoQr" role="status"></p></div><p><a href="admin-resto.html">Buka panel admin</a></p></section>
 <button id="keluar" class="polos" hidden>Keluar</button>
 <p id="pesan" role="alert"></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
 const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
@@ -34,9 +38,57 @@ $('paket').value=PAKET[awal]?awal:'';
 function pilihPaket(){
   const p=$('paket').value;
   try{sessionStorage.setItem('paket',p)}catch(e){}
-  $('bayar').hidden=!(resto&&p);
-  if(resto&&p)$('bayar').href='https://wa.me/6282114541041?text='+encodeURIComponent('Halo, saya ingin mengaktifkan NINARESTO paket '+PAKET[p]+' untuk resto '+resto.nama+' (kode: '+resto.kode+').');
+  bersihQr();
+  $('bayar').hidden=$('bagianQr').hidden=!(resto&&p);
+  if(resto&&p)$('bayar').href='https://wa.me/6282114541041?text='+encodeURIComponent('Halo, saya ingin mengaktifkan NINARESTO paket '+PAKET[p]+' selama '+$('bulan').value+' bulan untuk resto '+resto.nama+' (kode: '+resto.kode+').');
 }
+// QRIS dinamis: server pembayaran yang sama dengan menu Akun & Paket di panel admin
+const BAYAR='https://bayar.kalensari.web.id';
+const HARGA={warung:75000,resto:150000,besar:250000};
+const rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
+let pantau,urutan=0;
+async function panggilBayar(jalur,opsi={}){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session)throw new Error('Sesi habis. Muat ulang halaman lalu masuk lagi.');
+  const r=await fetch(BAYAR+jalur,{...opsi,headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Server pembayaran tidak menjawab.');
+  return d;
+}
+function bersihQr(){
+  urutan++;clearTimeout(pantau);
+  $('kotakQr').hidden=true;$('kotakQr').innerHTML='';$('infoQr').textContent='';$('tombolQr').disabled=false;
+  const p=$('paket').value;
+  $('tombolQr').textContent='Bayar dengan QRIS'+(p?' - '+rp(HARGA[p]*$('bulan').value):'');
+}
+async function bayarQris(){
+  bersihQr();const no=urutan;
+  $('tombolQr').disabled=true;$('infoQr').textContent='Membuat QR…';
+  try{
+    const d=await panggilBayar('/bayar/qris',{method:'POST',body:JSON.stringify({paket:$('paket').value,bulan:+$('bulan').value})});
+    if(no!==urutan)return;
+    if(d.qr)new QRCode($('kotakQr'),{text:d.qr,width:240,height:240});
+    else if(d.gambar){const a=document.createElement('a');a.href=d.gambar;a.target='_blank';a.rel='noopener';a.textContent='Buka QR pembayaran';$('kotakQr').append(a)}
+    else throw new Error('QR tidak diterima.');
+    $('kotakQr').hidden=false;$('tombolQr').disabled=false;
+    $('infoQr').textContent='Scan untuk membayar '+rp(d.jumlah)+'. QR berlaku sekitar 5 menit.';
+    const batas=Date.now()+6*60000;
+    const cek=async()=>{
+      let s;try{s=await panggilBayar('/bayar/status?ref='+encodeURIComponent(d.ref))}catch(e){}
+      if(no!==urutan)return;
+      if(s&&s.status==='lunas'){await tampil();$('infoQr').textContent='Pembayaran diterima. Terima kasih!';return}
+      if(Date.now()>batas){bersihQr();$('infoQr').textContent='QR sudah kedaluwarsa. Buat yang baru. Kalau sudah membayar, muat ulang halaman ini.';return}
+      pantau=setTimeout(cek,6000);
+    };
+    pantau=setTimeout(cek,6000);
+  }catch(e){
+    if(no!==urutan)return;
+    $('tombolQr').disabled=false;
+    $('infoQr').textContent=e.message==='Failed to fetch'?'Server pembayaran belum bisa dihubungi. Pakai WhatsApp dulu.':e.message;
+  }
+}
+$('tombolQr').onclick=bayarQris;
+$('bulan').onchange=pilihPaket;
 $('paket').onchange=pilihPaket;
 pilihPaket();
 async function tampil(){
