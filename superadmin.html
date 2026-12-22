@@ -43,7 +43,7 @@ button{cursor:pointer}button:disabled{opacity:.5}
 const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
 const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const PAKET={warung:['Warung',75000],resto:['Resto',150000],besar:['Resto Besar',250000]};
+const PAKET={warung:['Kedai',75000],resto:['Cafe',150000],besar:['Resto',250000]};
 let DATA=[];
 
 function status(r){

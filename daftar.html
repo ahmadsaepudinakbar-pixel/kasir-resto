@@ -7,7 +7,7 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 .polos{background:none;border:1px solid #bbb;margin-top:10px}#pesan{color:#B00020;margin-top:12px}.wa{display:block;text-align:center;font-weight:700;padding:13px;border-radius:12px;background:#1f7a3f;color:#fff;text-decoration:none;margin-top:10px}[hidden]{display:none!important}
 </style></head><body><main>
 <h1>Daftar <span>NINARESTO</span></h1>
-<label>Paket pilihan<select id="paket"><option value="">Coba gratis dulu</option><option value="warung">Warung - Rp75.000/bulan</option><option value="resto">Resto - Rp150.000/bulan</option><option value="besar">Resto Besar - Rp250.000/bulan</option></select></label>
+<label>Paket pilihan<select id="paket"><option value="">Coba gratis dulu</option><option value="warung">Kedai - Rp75.000/bulan</option><option value="resto">Cafe - Rp150.000/bulan</option><option value="besar">Resto - Rp250.000/bulan</option></select></label>
 <section id="masuk" hidden><p>Coba gratis 10 hari. Masuk dengan Google, lalu buat kata sandi untuk masuk aplikasi.</p><button id="google">Daftar dengan Google</button></section>
 <form id="isi" hidden><p id="email"></p>
 <label>Nama resto<input id="nama" required minlength="3" maxlength="60"></label>
@@ -25,7 +25,7 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
 const db=supabase.createClient('https://lepuanmhwmltgiyrhghc.supabase.co','sb_publishable_2NYOMYl2xNeb4kwcp7d24g_tmAX5qs9');
 const $=id=>document.getElementById(id), pesan=t=>$('pesan').textContent=t||'';
 // Pilihan paket disimpan supaya tidak hilang saat pindah ke login Google
-const PAKET={warung:'Warung (Rp75.000/bulan)',resto:'Resto (Rp150.000/bulan)',besar:'Resto Besar (Rp250.000/bulan)'};
+const PAKET={warung:'Kedai (Rp75.000/bulan)',resto:'Cafe (Rp150.000/bulan)',besar:'Resto (Rp250.000/bulan)'};
 let resto=null;
 const dariUrl=new URLSearchParams(location.search).get('paket');
 let simpanan='';try{simpanan=sessionStorage.getItem('paket')||''}catch(e){}
