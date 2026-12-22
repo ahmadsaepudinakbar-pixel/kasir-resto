@@ -149,7 +149,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
 <main>
   <header>
     <button class="pill" id="burger" aria-label="Buka menu">☰</button>
-    <div><h1 id="h1">Dashboard</h1><p id="tgl"></p><p id="cbAktif" class="mute" style="margin:0"></p></div>
+    <div><h1 id="h1">Dashboard</h1><p id="tgl"></p><p id="cbAktif" class="mute" style="margin:0"></p><p id="kontrak" style="margin:4px 0 0;font-weight:700"></p></div>
     <div class="right"><a class="prev" href="index.html?meja=01" target="_blank" rel="noopener" title="Pratinjau menu pelanggan" aria-label="Buka pratinjau menu pelanggan"><span class="i" data-i="admin" style="width:42px;height:42px"></span></a><button class="pill" id="keluar">Keluar</button></div>
   </header>
   <section id="dash" class="left">
@@ -658,7 +658,16 @@ function hitungPaket(){
   $('pkTotal').textContent=rp(h*b);
   $('pkWa').href='https://wa.me/6282114541041?text='+encodeURIComponent(`Halo, saya ingin memperpanjang NINARESTO.\nKode resto: ${SAYA.resto.kode}\nPaket: ${p}\nLama: ${b} bulan\nTotal: ${rp(h*b)}`);
 }
+// Paket dan masa kontrak di bawah judul Dashboard
+async function muatKontrak(){
+  const r=await db.from('resto').select('paket,aktif_sampai').eq('id',SAYA.resto_id).single();
+  if(r.error)return $('kontrak').textContent='Gagal memuat paket: '+r.error.message;
+  const d=r.data.aktif_sampai,sisa=d?Math.ceil((new Date(d)-Date.now())/864e5):null;
+  $('kontrak').textContent='Paket '+({warung:'Kedai',resto:'Cafe',besar:'Resto'}[r.data.paket]||'Coba gratis')+' · '+(!d?'tanpa batas waktu':sisa>0?`aktif sampai ${new Date(d).toLocaleDateString('id-ID',{dateStyle:'long'})} (${sisa} hari lagi)`:'masa aktif sudah habis');
+  $('kontrak').style.color=d&&sisa<=7?'var(--red)':'';
+}
 async function muatPaket(){
+  muatKontrak();
   $('pkPaket').onchange=$('pkBulan').onchange=()=>{bersihQr();hitungPaket()};$('pkQris').onclick=bayarQris;hitungPaket();
   const r=await db.from('resto').select('paket,aktif_sampai').eq('id',SAYA.resto_id).single();
   if(r.error)return $('pkStatus').textContent='Gagal memuat paket: '+r.error.message;
@@ -834,6 +843,7 @@ async function mulai(){
   const habis=SAYA.resto.aktif_sampai;
   if(habis&&new Date(habis)<new Date())alert('Masa aktif resto sudah habis. Pelanggan tidak bisa memesan.');
   $('cbAktif').textContent=SAYA.resto.nama+' ('+SAYA.resto.kode+')';
+  muatKontrak();
   isiPemilihCabang();
   document.querySelector('a.prev').href='index.html?resto='+encodeURIComponent(SAYA.resto.kode)+'&meja=01';
   ikon();buatQr();dashboard();
