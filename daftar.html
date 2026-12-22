@@ -17,7 +17,7 @@ button{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radi
   <label>Ulangi kata sandi<input id="dS2" type="password" autocomplete="new-password" minlength="6"></label></div>
   <button id="buat">Buat resto</button></form>
 <section id="sudah" hidden><p id="info"></p><a id="bayar" class="wa" target="_blank" rel="noopener" hidden>Aktifkan paket lewat WhatsApp</a>
-<div id="bagianQr" hidden><label>Lama<select id="bulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label>
+<div id="bagianQr" hidden><label>Lama<select id="bulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan (bayar 10, gratis 2)</option></select></label>
 <button type="button" id="tombolQr" class="qr">Bayar dengan QRIS</button>
 <div id="kotakQr" hidden></div><p id="infoQr" role="status"></p></div><p><a href="admin-resto.html">Buka panel admin</a></p></section>
 <button id="keluar" class="polos" hidden>Keluar</button>
@@ -59,7 +59,7 @@ function bersihQr(){
   urutan++;clearTimeout(pantau);
   $('kotakQr').hidden=true;$('kotakQr').innerHTML='';$('infoQr').textContent='';$('tombolQr').disabled=false;
   const p=$('paket').value;
-  $('tombolQr').textContent='Bayar dengan QRIS'+(p?' - '+rp(HARGA[p]*$('bulan').value):'');
+  $('tombolQr').textContent='Bayar dengan QRIS'+(p?' - '+rp(HARGA[p]*($('bulan').value==='12'?10:+$('bulan').value)):'');
 }
 async function bayarQris(){
   bersihQr();const no=urutan;

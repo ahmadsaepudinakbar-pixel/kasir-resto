@@ -176,7 +176,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
     <div class="card" data-s="akun"><h2>Paket Langganan</h2>
       <p id="pkStatus">Memuat…</p>
       <label>Paket<select id="pkPaket"><option value="warung|75000">Kedai - Rp75.000/bulan (admin dan kasir)</option><option value="resto|150000">Cafe - Rp150.000/bulan (5 akun)</option><option value="besar|250000">Resto - Rp250.000/bulan (20 akun)</option></select></label>
-      <label>Lama<select id="pkBulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label>
+      <label>Lama<select id="pkBulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan (bayar 10, gratis 2)</option></select></label>
       <p>Total: <b id="pkTotal"></b></p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0">
         <button class="pill ok" id="pkQris">Bayar dengan QRIS</button>
@@ -655,8 +655,9 @@ async function bayarQris(){
 }
 function hitungPaket(){
   const [p,h]=$('pkPaket').value.split('|'),b=+$('pkBulan').value;
-  $('pkTotal').textContent=rp(h*b);
-  $('pkWa').href='https://wa.me/6282114541041?text='+encodeURIComponent(`Halo, saya ingin memperpanjang NINARESTO.\nKode resto: ${SAYA.resto.kode}\nPaket: ${p}\nLama: ${b} bulan\nTotal: ${rp(h*b)}`);
+  const total=h*(b===12?10:b);
+  $('pkTotal').textContent=rp(total);
+  $('pkWa').href='https://wa.me/6282114541041?text='+encodeURIComponent(`Halo, saya ingin memperpanjang NINARESTO.\nKode resto: ${SAYA.resto.kode}\nPaket: ${p}\nLama: ${b} bulan\nTotal: ${rp(total)}`);
 }
 // Paket dan masa kontrak di bawah judul Dashboard
 async function muatKontrak(){
