@@ -93,7 +93,7 @@ async function samakan(d,paket,tombol){
   if(d.diblokir||p.diblokir)return pesan('Buka blokir dulu.');
   if(!p.aktif_sampai||new Date(p.aktif_sampai)<=Date.now())return pesan('Masa aktif pusat habis atau tanpa batas.');
   if(!d.aktif_sampai||new Date(d.aktif_sampai)>=new Date(p.aktif_sampai))return pesan('Masa aktif cabang sudah sama atau lebih panjang dari pusat.');
-  const isian=prompt('Diskon cabang (%)','0');
+  const isian=prompt('Diskon cabang (%)','20');
   if(isian===null)return;
   const diskon=Number(isian);
   if(!(diskon>=0&&diskon<=100))return pesan('Diskon harus 0 sampai 100.');

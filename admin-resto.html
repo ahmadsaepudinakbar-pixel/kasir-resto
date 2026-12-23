@@ -171,7 +171,7 @@ input,select{display:block;width:100%;margin:6px 0 12px;padding:11px;border-radi
       <p class="mute">Kode dipakai di alamat menu pelanggan dan login staf. Huruf kecil, angka, atau tanda -.</p>
       <button class="pill ok" id="cbTambah">Tambah cabang</button>
       <p id="cbPesan" role="alert" style="margin-top:8px"></p>
-      <p class="mute" style="margin-bottom:0">Cabang baru mendapat masa coba 7 hari (tidak melewati jatuh tempo resto pusat). Untuk menyamakan jatuh tempo atau mengatur paket cabang, hubungi pengelola NINARESTO.</p>
+      <p class="mute" style="margin-bottom:0">Cabang membayar paket dengan diskon 20%. Cabang baru mendapat masa coba 10 hari (tidak melewati jatuh tempo resto pusat). Untuk menyamakan jatuh tempo atau mengatur paket cabang, hubungi pengelola NINARESTO.</p>
     </div>
     <div class="card" data-s="akun"><h2>Paket Langganan</h2>
       <p id="pkStatus">Memuat…</p>
@@ -533,6 +533,9 @@ $('biayas').onclick=async e=>{
 };
 
 function buatQr(){
+  // Jumlah QR meja sesuai paket
+  const x=SAYA?.resto, maks=!x?.aktif_sampai?100:({warung:4,resto:20,besar:60}[x.paket]||20);
+  $('qNo').max=maks;if(+$('qNo').value>maks)$('qNo').value=maks;
   const j=$('qJenis').value;$('qWrap').hidden=j!=='meja';
   const r='?resto='+(SAYA?.resto?.kode||'utama');
   const link=BASE+(j==='meja'?r+'&meja='+String(Math.max(1,+$('qNo').value||1)).padStart(2,'0'):j==='dt'?r+'&mode=dt':'?layar=pelayan');
@@ -655,7 +658,7 @@ async function bayarQris(){
 }
 function hitungPaket(){
   const [p,h]=$('pkPaket').value.split('|'),b=+$('pkBulan').value;
-  const total=h*(b===12?10:b);
+  const total=h*(b===12?10:b)*(SAYA.resto.pusat_id?0.8:1); // cabang diskon 20%
   $('pkTotal').textContent=rp(total);
   $('pkWa').href='https://wa.me/6282114541041?text='+encodeURIComponent(`Halo, saya ingin memperpanjang NINARESTO.\nKode resto: ${SAYA.resto.kode}\nPaket: ${p}\nLama: ${b} bulan\nTotal: ${rp(total)}`);
 }
@@ -818,7 +821,7 @@ $('cbTambah').onclick=async()=>{
   const info=t=>$('cbPesan').textContent=t,nama=$('cbNama').value.trim(),kode=$('cbKode').value.trim().toLowerCase();
   if(nama.length<3)return info('Nama cabang minimal 3 huruf.');
   if(!/^[a-z0-9-]{3,30}$/.test(kode))return info('Kode: 3-30 huruf kecil, angka, atau tanda -.');
-  if(!confirm(`Tambah cabang "${nama}" (kode ${kode})? Cabang baru mendapat masa coba 7 hari.`))return;
+  if(!confirm(`Tambah cabang "${nama}" (kode ${kode})? Cabang membayar paket dengan diskon 20%. Cabang baru mendapat masa coba 10 hari.`))return;
   $('cbTambah').disabled=true;info('');
   const r=await db.rpc('tambah_cabang',{p_nama:nama,p_kode:kode});
   $('cbTambah').disabled=false;
@@ -832,7 +835,7 @@ async function mulai(){
   const {data:{session}}=await db.auth.getSession();
   SAYA=null;
   if(session){
-    const r=await db.from('staf').select('peran,resto_id,resto:resto_id(kode,nama,aktif_sampai)').eq('user_id',session.user.id).maybeSingle();
+    const r=await db.from('staf').select('peran,resto_id,resto:resto_id(kode,nama,aktif_sampai,paket,pusat_id)').eq('user_id',session.user.id).maybeSingle();
     if(r.error)$('er').textContent='Gagal memuat akun: '+r.error.message;
     else if(!r.data){$('dSandi').hidden=((session.user.app_metadata.providers)||[]).includes('email');$('login').hidden=true;$('app').hidden=true;$('daftar').hidden=false;return}
     else if(r.data.peran!=='admin')$('er').textContent='Akun ini bukan admin.';

@@ -34,7 +34,7 @@ async function adminResto(req) {
   let user;
   try { user = await ambil(E.SUPABASE_URL + '/auth/v1/user', { headers: { apikey: E.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + token } }); }
   catch { return null; }
-  const [s] = await db(`staf?user_id=eq.${user.id}&peran=eq.admin&select=resto_id,resto:resto_id(nama,hp,aktif_sampai,diblokir)`);
+  const [s] = await db(`staf?user_id=eq.${user.id}&peran=eq.admin&select=resto_id,resto:resto_id(nama,hp,aktif_sampai,diblokir,pusat_id)`);
   return s ? { ...s, email: user.email } : null;
 }
 // Satu-satunya jalan menjadi lunas: ditanyakan langsung ke iPaymu, bukan percaya kiriman orang
@@ -54,11 +54,16 @@ async function buat(saya, isi) {
   if (!Object.hasOwn(HARGA, paket) || ![1, 3, 6, 12].includes(bulan)) return [400, { error: 'Paket tidak sah.' }];
   if (r.diblokir) return [403, { error: 'Resto sedang diblokir. Hubungi admin.' }];
   if (!r.aktif_sampai) return [400, { error: 'Resto ini tanpa batas waktu, tidak perlu membayar.' }];
+  if (r.pusat_id) { // paket cabang tidak boleh lebih tinggi dari pusat
+    const [p] = await db(`resto?id=eq.${r.pusat_id}&select=paket,aktif_sampai`);
+    if (p?.aktif_sampai && HARGA[paket] > (HARGA[p.paket] || 0))
+      return [400, { error: 'Paket cabang tidak boleh lebih tinggi dari paket pusat. Aktifkan atau naikkan paket pusat dulu.' }];
+  }
   // QR yang masih segar dipakai lagi supaya tidak menumpuk transaksi
   const sejak = new Date(Date.now() - 4 * 60000).toISOString();
   const [lama] = await db(`langganan_bayar?resto_id=eq.${saya.resto_id}&paket=eq.${paket}&bulan=eq.${bulan}&status=eq.menunggu&qr=not.is.null&dibuat=gt.${sejak}&order=dibuat.desc&limit=1`);
   if (lama) return [200, kirimQr(lama)];
-  const ref = 'NR-' + crypto.randomBytes(12).toString('hex'), jumlah = HARGA[paket] * bulan;
+  const ref = 'NR-' + crypto.randomBytes(12).toString('hex'), jumlah = HARGA[paket] * (bulan === 12 ? 10 : bulan) * (r.pusat_id ? 0.8 : 1); // cabang diskon 20%
   await db('langganan_bayar', { method: 'POST', body: JSON.stringify({ ref, resto_id: saya.resto_id, paket, bulan, jumlah }) });
   const d = await ipaymu('/api/v2/payment/direct', {
     name: r.nama, phone: r.hp || '082114541041', email: saya.email, amount: jumlah, referenceId: ref,
