@@ -31,7 +31,8 @@ button.on{background:var(--p);color:var(--on);border-color:var(--p);font-weight:
 </head>
 <body>
 <header>Kasir Pro</header>
-<main><nav id="nav"></nav><div id="msg" role="status"></div><div id="view"></div></main>
+<main><nav id="nav"></nav><div id="msg" role="status"></div><div id="kamera" class="box" hidden><div id="reader"></div><label>Kamera tidak muncul? Foto barcodenya:<input id="foto" type="file" accept="image/*" capture="environment"></label><button id="tutupkam">Tutup kamera</button></div><div id="view"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
@@ -53,13 +54,13 @@ $('nav').innerHTML=['Kasir','Laporan','Produk','Pengaturan'].map(t=>`<button cla
 const v=$('view');
 if(struk){v.innerHTML=`<div class="box"><h3>${esc(data.toko)}</h3><small>${struk.tgl}, ${struk.jam}</small>${struk.item.map(([n,q,hg])=>baris(`${esc(n)}<small>${q} × ${rp(hg)}</small>`,rp(q*hg))).join('')}<hr>${baris('Diskon',rp(struk.d))}${baris('Pajak',rp(struk.pj))}${baris('<b>Total</b>','<b>'+rp(struk.total)+'</b>')}${baris(struk.cara,rp(struk.bayar))}${baris('Kembalian',rp(struk.bayar-struk.total))}</div><button class="on noprint" data-tutup="1" style="width:100%">Transaksi baru</button>`;return}
 if(tab==='Kasir'){
-v.innerHTML=`<div class="kasir"><div><input id="scan" placeholder="Cari produk atau scan barcode" autocomplete="off"><div class="grid" id="produk"></div></div><div class="box"><b>Daftar belanja</b>${Object.entries(cart).map(([k,q])=>`<div class="row"><span>${esc(cari(k).nama)}<small>${q} × ${rp(cari(k).jual)}</small></span><span>${rp(q*cari(k).jual)}</span><button data-min="${esc(k)}" aria-label="Kurangi">−</button></div>`).join('')||'<small>Belum ada barang.</small>'}<label>Diskon (Rp)<input id="diskon" inputmode="numeric" value="${diskon||''}"></label><div id="ringkas"></div><div class="pay">${[['Tunai','#177a3c'],['QRIS','#1565c0'],['Debit/Kredit','#b85a00']].map(([c,w])=>`<button style="background:${w}" data-cara="${c}" aria-pressed="${c===cara}">${c}</button>`).join('')}</div>${cara==='Tunai'?`<input id="bayar" inputmode="numeric" placeholder="Uang dibayar" value="${bayar}">`:''}<div id="kembali"></div><button class="on" data-selesai="1" style="width:100%">Simpan dan tampilkan struk</button></div></div>`;
+v.innerHTML=`<div class="kasir"><div><input id="scan" placeholder="Cari produk atau scan barcode" autocomplete="off"><button data-kamera="1" style="width:100%;margin-bottom:8px">Scan pakai kamera</button><div class="grid" id="produk"></div></div><div class="box"><b>Daftar belanja</b>${Object.entries(cart).map(([k,q])=>`<div class="row"><span>${esc(cari(k).nama)}<small>${q} × ${rp(cari(k).jual)}</small></span><span>${rp(q*cari(k).jual)}</span><button data-min="${esc(k)}" aria-label="Kurangi">−</button></div>`).join('')||'<small>Belum ada barang.</small>'}<label>Diskon (Rp)<input id="diskon" inputmode="numeric" value="${diskon||''}"></label><div id="ringkas"></div><div class="pay">${[['Tunai','#177a3c'],['QRIS','#1565c0'],['Debit/Kredit','#b85a00']].map(([c,w])=>`<button style="background:${w}" data-cara="${c}" aria-pressed="${c===cara}">${c}</button>`).join('')}</div>${cara==='Tunai'?`<input id="bayar" inputmode="numeric" placeholder="Uang dibayar" value="${bayar}">`:''}<div id="kembali"></div><button class="on" data-selesai="1" style="width:100%">Simpan dan tampilkan struk</button></div></div>`;
 produk();ringkas();
 }else if(tab==='Laporan'){
 const h=data.jual.filter(j=>j.tgl===new Date().toDateString());
 v.innerHTML=`<div class="total">Penjualan hari ini ${rp(h.reduce((t,j)=>t+j.total,0))}</div><div class="box">${baris('Transaksi',h.length)}${baris('Laba kotor (tanpa pajak)',rp(h.reduce((t,j)=>t+j.total-(j.pj||0)-j.modal,0)))}</div>`+h.slice().reverse().map(j=>`<div class="box">${baris(`${esc(j.isi)}<small>${j.jam}, ${j.cara||'Tunai'}</small>`,rp(j.total))}</div>`).join('');
 }else if(tab==='Produk'){
-v.innerHTML=[['kode','Barcode / kode'],['nama','Nama produk'],['modal','Harga modal'],['jual','Harga jual'],['stok','Stok']].map(([i,l])=>`<input id="f_${i}" placeholder="${l}" aria-label="${l}">`).join('')+`<button class="on" data-simpan="1">Simpan produk</button>`+data.barang.map(b=>`<div class="row"><span>${esc(b.nama)}<small>${esc(b.kode)}, ${rp(b.jual)}, stok ${b.stok}</small></span><button data-edit="${esc(b.kode)}">Ubah</button></div>`).join('');
+v.innerHTML=[['kode','Barcode / kode'],['nama','Nama produk'],['modal','Harga modal'],['jual','Harga jual'],['stok','Stok']].map(([i,l])=>`<input id="f_${i}" placeholder="${l}" aria-label="${l}">`).join('')+`<button data-kamera="1">Scan barcode</button> <button class="on" data-simpan="1">Simpan produk</button>`+data.barang.map(b=>`<div class="row"><span>${esc(b.nama)}<small>${esc(b.kode)}, ${rp(b.jual)}, stok ${b.stok}</small></span><button data-edit="${esc(b.kode)}">Ubah</button></div>`).join('');
 }else v.innerHTML=`<label>Nama toko<input id="toko" value="${esc(data.toko)}"></label><label>Pajak (%), isi 0 jika tanpa pajak<input id="pajak" inputmode="decimal" value="${data.pajak}"></label><button class="on" data-atur="1">Simpan pengaturan</button>`;
 }
 function tambah(k){const b=cari(k);if((cart[k]||0)>=b.stok)return say('Stok '+b.nama+' tidak cukup.');cart[k]=(cart[k]||0)+1;render()}
@@ -92,6 +93,20 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.id!=='scan'
 const q=e.target.value.trim().toLowerCase();if(!q)return;
 const b=data.barang.find(x=>x.kode.toLowerCase()===q)||data.barang.find(x=>x.nama.toLowerCase().includes(q));
 if(b){tambah(b.kode);$('scan').focus()}else say('Produk tidak ditemukan.')});
+let pemindai=null,mulai=null;
+async function tutupKamera(){const p=pemindai;pemindai=null;$('kamera').hidden=true;if(!p)return;try{await mulai;await p.stop()}catch(e){}try{p.clear()}catch(e){}}
+function terbaca(kode){tutupKamera();
+if(tab==='Produk'){$('f_kode').value=kode;say('Kode terbaca: '+kode)}
+else if(tab==='Kasir'){say('');cari(kode)?tambah(kode):say('Barcode '+kode+' belum ada di daftar produk.')}}
+function bukaKamera(){if(pemindai)return;say('');
+if(!window.Html5Qrcode)return say('Pemindai gagal dimuat. Periksa internet.');
+$('kamera').hidden=false;scrollTo(0,0);pemindai=new Html5Qrcode('reader');
+mulai=pemindai.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:120}},terbaca);
+mulai.catch(()=>say('Kamera tidak bisa dibuka di sini. Pakai tombol foto.'))}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.kamera)bukaKamera();else if(t.id==='tutupkam'||t.dataset.tab)tutupKamera()});
+$('foto').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!pemindai)return;const p=pemindai;
+try{await mulai;await p.stop()}catch(x){}
+try{terbaca(await p.scanFile(f,false))}catch(x){say('Barcode tidak terbaca. Foto lebih dekat dan terang.')}});
 render();
 </script>
 </body>
