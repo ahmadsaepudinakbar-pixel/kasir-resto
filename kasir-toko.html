@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kasir Toko</title>
+<meta name="claude:search" content="Aplikasi kasir (POS) ungu-putih untuk toko atau minimarket. Pilih produk atau masukkan barcode, atur diskon dan pajak, catat pembayaran tunai, QRIS, atau debit, tampilkan struk, kelola stok, dan lihat laporan.">
+<style>
+:root{color-scheme:light;--bg:#f3f1fa;--card:#fff;--ink:#1d1736;--mut:#6b6488;--line:#ddd8ee;--p:#4b1fa0;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#120e20;--card:#1d1733;--ink:#eeeafc;--mut:#a9a1c8;--line:#362e57;--p:#6d3fd0;--bad:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#120e20;--card:#1d1733;--ink:#eeeafc;--mut:#a9a1c8;--line:#362e57;--p:#6d3fd0;--bad:#ff8a80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+header{background:var(--p);color:var(--on);padding:12px;font-size:20px;font-weight:800}
+nav{display:flex;gap:4px;padding:8px}nav button{flex:1;padding:8px 2px}
+main{max-width:900px;margin:auto}#view{padding:0 8px 16px}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card)}
+input{width:100%;margin-bottom:8px}label{display:block;color:var(--mut)}
+button.on{background:var(--p);color:var(--on);border-color:var(--p);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:10px}
+.grid button{min-height:76px}.grid b{color:var(--p);display:block;filter:brightness(1.3)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}
+.row>span:first-child{flex:1;overflow-wrap:anywhere}small{display:block;color:var(--mut)}
+.total{background:var(--p);color:var(--on);border-radius:8px;padding:12px;font-size:20px;font-weight:800}
+.pay{display:flex;gap:6px;margin:8px 0}.pay button{flex:1;color:#fff;border:3px solid transparent;font-weight:700}
+.pay [aria-pressed=true]{border-color:var(--ink)}
+#msg{color:var(--bad);padding:0 8px;min-height:20px}
+@media(min-width:720px){.kasir{display:grid;grid-template-columns:1fr 340px;gap:10px;align-items:start}}
+@media print{header,nav,#msg,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header>Kasir Pro</header>
+<main><nav id="nav"></nav><div id="msg" role="status"></div><div id="view"></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const contoh=[['001','Air mineral',2000,3000],['002','Teh botol',3000,4000],['003','Keripik kentang',5000,6000],['004','Mi instan',2800,3500],['005','Susu UHT',4000,5000],['006','Kopi sachet',4000,5000],['007','Wafer',5500,7000],['008','Permen',700,1000],['009','Biskuit',4800,6000]].map(([kode,nama,modal,jual])=>({kode,nama,modal,jual,stok:50}));
+let data={barang:contoh,jual:[],toko:'Toko Saya',pajak:11};
+try{const s=JSON.parse(localStorage.getItem('kasir'));if(s)data=Object.assign(data,s)}catch(e){}
+let cart={},tab='Kasir',diskon=0,cara='Tunai',bayar='',struk=null;
+const say=t=>$('msg').textContent=t;
+const save=()=>{try{localStorage.setItem('kasir',JSON.stringify(data))}catch(e){say('Data tidak bisa disimpan di browser ini.')}};
+const cari=k=>data.barang.find(b=>b.kode===k);
+function hitung(){const sub=Object.entries(cart).reduce((t,[k,q])=>t+cari(k).jual*q,0),d=Math.min(diskon,sub),pj=Math.round((sub-d)*data.pajak/100);return{sub,d,pj,total:sub-d+pj}}
+const baris=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
+function produk(q=''){q=q.toLowerCase();$('produk').innerHTML=data.barang.filter(b=>b.nama.toLowerCase().includes(q)||b.kode.toLowerCase()===q).map(b=>`<button data-add="${esc(b.kode)}">${esc(b.nama)}<b>${rp(b.jual)}</b><small>stok ${b.stok}</small></button>`).join('')||'<small>Produk tidak ditemukan.</small>'}
+function ringkas(){const h=hitung();$('ringkas').innerHTML=baris('Subtotal',rp(h.sub))+baris('Diskon',rp(h.d))+baris(`Pajak (${data.pajak}%)`,rp(h.pj))+`<div class="row total"><span>Total bayar</span><span>${rp(h.total)}</span></div>`;
+const k=Number(bayar)-h.total;$('kembali').innerHTML=cara==='Tunai'&&bayar?baris(k<0?'Kurang':'Kembalian',rp(Math.abs(k))):''}
+function render(){
+$('nav').innerHTML=['Kasir','Laporan','Produk','Pengaturan'].map(t=>`<button class="${t===tab?'on':''}" data-tab="${t}">${t}</button>`).join('');
+const v=$('view');
+if(struk){v.innerHTML=`<div class="box"><h3>${esc(data.toko)}</h3><small>${struk.tgl}, ${struk.jam}</small>${struk.item.map(([n,q,hg])=>baris(`${esc(n)}<small>${q} × ${rp(hg)}</small>`,rp(q*hg))).join('')}<hr>${baris('Diskon',rp(struk.d))}${baris('Pajak',rp(struk.pj))}${baris('<b>Total</b>','<b>'+rp(struk.total)+'</b>')}${baris(struk.cara,rp(struk.bayar))}${baris('Kembalian',rp(struk.bayar-struk.total))}</div><button class="on noprint" data-tutup="1" style="width:100%">Transaksi baru</button>`;return}
+if(tab==='Kasir'){
+v.innerHTML=`<div class="kasir"><div><input id="scan" placeholder="Cari produk atau scan barcode" autocomplete="off"><div class="grid" id="produk"></div></div><div class="box"><b>Daftar belanja</b>${Object.entries(cart).map(([k,q])=>`<div class="row"><span>${esc(cari(k).nama)}<small>${q} × ${rp(cari(k).jual)}</small></span><span>${rp(q*cari(k).jual)}</span><button data-min="${esc(k)}" aria-label="Kurangi">−</button></div>`).join('')||'<small>Belum ada barang.</small>'}<label>Diskon (Rp)<input id="diskon" inputmode="numeric" value="${diskon||''}"></label><div id="ringkas"></div><div class="pay">${[['Tunai','#177a3c'],['QRIS','#1565c0'],['Debit/Kredit','#b85a00']].map(([c,w])=>`<button style="background:${w}" data-cara="${c}" aria-pressed="${c===cara}">${c}</button>`).join('')}</div>${cara==='Tunai'?`<input id="bayar" inputmode="numeric" placeholder="Uang dibayar" value="${bayar}">`:''}<div id="kembali"></div><button class="on" data-selesai="1" style="width:100%">Simpan dan tampilkan struk</button></div></div>`;
+produk();ringkas();
+}else if(tab==='Laporan'){
+const h=data.jual.filter(j=>j.tgl===new Date().toDateString());
+v.innerHTML=`<div class="total">Penjualan hari ini ${rp(h.reduce((t,j)=>t+j.total,0))}</div><div class="box">${baris('Transaksi',h.length)}${baris('Laba kotor (tanpa pajak)',rp(h.reduce((t,j)=>t+j.total-(j.pj||0)-j.modal,0)))}</div>`+h.slice().reverse().map(j=>`<div class="box">${baris(`${esc(j.isi)}<small>${j.jam}, ${j.cara||'Tunai'}</small>`,rp(j.total))}</div>`).join('');
+}else if(tab==='Produk'){
+v.innerHTML=[['kode','Barcode / kode'],['nama','Nama produk'],['modal','Harga modal'],['jual','Harga jual'],['stok','Stok']].map(([i,l])=>`<input id="f_${i}" placeholder="${l}" aria-label="${l}">`).join('')+`<button class="on" data-simpan="1">Simpan produk</button>`+data.barang.map(b=>`<div class="row"><span>${esc(b.nama)}<small>${esc(b.kode)}, ${rp(b.jual)}, stok ${b.stok}</small></span><button data-edit="${esc(b.kode)}">Ubah</button></div>`).join('');
+}else v.innerHTML=`<label>Nama toko<input id="toko" value="${esc(data.toko)}"></label><label>Pajak (%), isi 0 jika tanpa pajak<input id="pajak" inputmode="decimal" value="${data.pajak}"></label><button class="on" data-atur="1">Simpan pengaturan</button>`;
+}
+function tambah(k){const b=cari(k);if((cart[k]||0)>=b.stok)return say('Stok '+b.nama+' tidak cukup.');cart[k]=(cart[k]||0)+1;render()}
+const angka=s=>Number(String(s).replace(/\D/g,''));
+document.addEventListener('click',e=>{
+const t=e.target.closest('button');if(!t)return;say('');const d=t.dataset;
+if(d.tab){tab=d.tab;struk=null;render()}
+else if(d.add)tambah(d.add);
+else if(d.min){if(!--cart[d.min])delete cart[d.min];render()}
+else if(d.cara){cara=d.cara;render()}
+else if(d.tutup){struk=null;render()}
+else if(d.edit){const b=cari(d.edit);['kode','nama','modal','jual','stok'].forEach(i=>$('f_'+i).value=b[i]);scrollTo(0,0)}
+else if(d.simpan){const b={kode:$('f_kode').value.trim(),nama:$('f_nama').value.trim(),modal:angka($('f_modal').value),jual:angka($('f_jual').value),stok:angka($('f_stok').value)};
+if(!b.kode||!b.nama||!b.jual)return say('Isi kode, nama, dan harga jual.');
+const l=cari(b.kode);l?Object.assign(l,b):data.barang.push(b);cart={};save();render()}
+else if(d.atur){data.toko=$('toko').value.trim()||'Toko Saya';data.pajak=Math.min(100,Math.max(0,Number($('pajak').value.replace(',','.'))||0));save();say('Pengaturan tersimpan.')}
+else if(d.selesai){const h=hitung();
+if(!h.sub)return say('Daftar belanja masih kosong.');
+const uang=cara==='Tunai'?Number(bayar):h.total;
+if(uang<h.total)return say('Uang dibayar kurang.');
+let modal=0;const item=Object.entries(cart).map(([k,q])=>{const b=cari(k);b.stok-=q;modal+=b.modal*q;return[b.nama,q,b.jual]});
+const now=new Date();struk={tgl:now.toDateString(),jam:now.toLocaleTimeString('id-ID'),item,isi:item.map(([n,q])=>q+'× '+n).join(', '),...h,modal,cara,bayar:uang};
+data.jual.push(struk);cart={};diskon=0;bayar='';cara='Tunai';save();render();scrollTo(0,0)}
+});
+document.addEventListener('input',e=>{const i=e.target.id;
+if(i==='scan')produk(e.target.value.trim());
+if(i==='diskon'){diskon=angka(e.target.value);ringkas()}
+if(i==='bayar'){bayar=String(angka(e.target.value)||'');ringkas()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.id!=='scan')return;say('');
+const q=e.target.value.trim().toLowerCase();if(!q)return;
+const b=data.barang.find(x=>x.kode.toLowerCase()===q)||data.barang.find(x=>x.nama.toLowerCase().includes(q));
+if(b){tambah(b.kode);$('scan').focus()}else say('Produk tidak ditemukan.')});
+render();
+</script>
+</body>
+</html>
